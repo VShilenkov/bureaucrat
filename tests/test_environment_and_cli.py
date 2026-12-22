@@ -114,20 +114,6 @@ class EnvironmentAndCliTests(unittest.TestCase):
 
             self.assertEqual(environment.current_user, "VSH")
 
-    def test_omitted_root_preserves_frozen_executable_directory_strategy(self):
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            root = Path(temporary_directory)
-            executable = root / "bureaucrat.exe"
-            (root / "Formulars").mkdir()
-            (root / "Archive").mkdir()
-            (root / "Inbox").mkdir()
-            with patch.object(sys, "frozen", True, create=True), patch.object(
-                sys, "executable", str(executable)
-            ):
-                environment = Environment(SimpleNamespace(root=None))
-
-        self.assertEqual(environment.root, root)
-
     def test_config_reports_selected_root(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

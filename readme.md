@@ -77,21 +77,29 @@ reported with its resolved path.
 Bureaucrat is installed as a normal Python package. It provides both the
 `bureaucrat` console command and `python -m bureaucrat`.
 
-From Bash:
+Use the central package builder from the repository root:
 
 ```bash
-./scripts/install.sh
+python scripts/bureaucrat.py build
+python scripts/bureaucrat.py install
+python scripts/bureaucrat.py install dev
+python scripts/bureaucrat.py clean
 ```
 
-From PowerShell:
+The same commands are available through the package module:
 
-```powershell
-.\scripts\install.ps1
+```bash
+python -m bureaucrat.builder build
+python -m bureaucrat.builder install
+python -m bureaucrat.builder install dev
+python -m bureaucrat.builder clean
 ```
 
-The installers install the package into the current Python environment and
-include PyYAML, Pillow and PyMuPDF dependencies. Use a virtual environment
-before running an installer if isolated installation is preferred.
+`build` creates wheel and source distributions in `dist/`.
+`install` performs a normal installation into the active Python environment.
+`install dev` creates `.venv` if needed and installs the source tree editable.
+`install --dev` is accepted as the explicit dev-mode spelling.
+`clean` removes build artifacts. `clean --venv` also removes `.venv`.
 
 Run Bureaucrat from any directory that contains a manifest and document files:
 
@@ -155,18 +163,8 @@ Create an isolated `.venv` and install the source tree in editable mode.
 Editable installation lets the package use changes in the working directory
 without rebuilding or reinstalling it.
 
-From Bash:
-
 ```bash
-./scripts/setup-dev.sh
-source .venv/bin/activate
-```
-
-From PowerShell:
-
-```powershell
-.\scripts\setup-dev.ps1
-.\.venv\Scripts\Activate.ps1
+python scripts/bureaucrat.py install dev
 ```
 
 Then run the code directly from the repository:
