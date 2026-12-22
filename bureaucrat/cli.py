@@ -2,12 +2,14 @@
 import argparse
 import logging
 import importlib.resources
+import sys
 from pathlib import Path
 
 from .config import Config
 from .environment import Environment
 from .executor import BureauExecutor
 from .manifest import BureauManifest
+from .logging import emit_terminal
 
 log = logging.getLogger(__name__)
 
@@ -21,6 +23,8 @@ def parse_options():
     parser.add_argument("-r",     "--root", type=Path, default=None,                  help="Workspace root directory (must contain Formulars and Archive)",)
     parser.add_argument(         "--debug", action="store_true",                      help="More verbose output",)
     parser.add_argument(       "--dry-run", action="store_true", dest="dry_run",      help="Do not perform write operations",)
+    parser.add_argument(         "--json", action="store_true", dest="json",          help="Emit JSON log events",)
+    parser.add_argument(         "--log-file", type=Path, default=None,              help="Write complete log to a file",)
 
     return parser.parse_args()
 
@@ -52,16 +56,23 @@ def find_manifest_files(directory):
 def validate_manifest_directory(config, directory):
     manifest_files = find_manifest_files(directory)
     if not manifest_files:
-        print(
-            f"[NONE] No manifest files found under {directory.resolve()}"
+        emit_terminal(
+            f"[NONE] No manifest files found under {directory.resolve()}",
+            code="directory.no-manifests",
         )
-        print("Summary: 0 valid, 0 invalid")
+        emit_terminal(
+            "Summary: 0 valid, 0 invalid",
+            code="directory.summary",
+        )
         return 1
 
     valid = 0
     invalid = 0
 
-    print(f"Validating manifests under {directory.resolve()}")
+    emit_terminal(
+        f"Validating manifests under {directory.resolve()}",
+        code="directory.start",
+    )
     for manifest_path in manifest_files:
         try:
             environment = Environment(config, source=manifest_path.parent)
@@ -69,15 +80,24 @@ def validate_manifest_directory(config, directory):
             BureauExecutor(environment, manifest)
         except Exception as error:
             invalid += 1
-            print(f"[FAIL] {manifest_path}: {error}")
+            emit_terminal(
+                f"[FAIL] {manifest_path}: {error}",
+                code="manifest.invalid",
+                manifest=str(manifest_path),
+            )
         else:
             valid += 1
-            print(
+            emit_terminal(
                 f"[OK] {manifest_path}: "
-                f"{len(manifest.tasks)} task(s)"
+                f"{len(manifest.tasks)} task(s)",
+                code="manifest.valid",
+                manifest=str(manifest_path),
             )
 
-    print(f"Summary: {valid} valid, {invalid} invalid")
+    emit_terminal(
+        f"Summary: {valid} valid, {invalid} invalid",
+        code="directory.summary",
+    )
     return 1 if invalid else 0
 
 
@@ -101,7 +121,10 @@ def deploy_manifest(name):
         "manifest_template.yaml"
     )
     destination.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
-    print(f"[DEPLOY] Created manifest template: {destination}")
+    emit_terminal(
+        f"[DEPLOY] Created manifest template: {destination}",
+        code="deploy.created",
+    )
     return 0
 
 

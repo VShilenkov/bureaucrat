@@ -2,6 +2,8 @@ import logging
 import sys
 from pathlib import Path
 
+from .logging import configure_logging
+
 class Config(object):
     __LOG_PREFIX='Config:'
 
@@ -18,6 +20,9 @@ class Config(object):
             else None
         )
         self.deploy = getattr(options, 'deploy', None)
+        self.json_output = bool(getattr(options, 'json', False))
+        log_file = getattr(options, 'log_file', None)
+        self.log_file = Path(log_file).expanduser().resolve() if log_file else None
         self.root = getattr(options, 'root', None)
         self.command = options.command
         self.dry_run = bool(getattr(options, 'dry_run', False))
@@ -60,11 +65,10 @@ class Config(object):
         self._configure_logger()
 
     def _configure_logger(self):
-        logging.basicConfig(
-            level   = logging.DEBUG if self.debug else logging.INFO,
-            format  = '%(asctime)s %(levelname)-8s %(filename)s:%(lineno)d %(funcName)s %(message)s' if self.debug else '%(message)s',
-            datefmt = '%Y%m%d%H%M%S',
-            stream  = sys.stdout
+        configure_logging(
+            debug=self.debug,
+            json_output=self.json_output,
+            log_file=self.log_file,
         )
 
     def __str__(self):
@@ -76,9 +80,13 @@ class Config(object):
             "   %-16s = %s\n"
             "   %-16s = %s\n"
             "   %-16s = %s\n"
+            "   %-16s = %s\n"
+            "   %-16s = %s\n"
             "   %-16s = %s\n" % (
                 self.__LOG_PREFIX,
                 'debug', self.debug,
+                'json', self.json_output,
+                'log_file', self.log_file,
                 'manifest', self.manifest,
                 'directory', self.directory,
                 'deploy', self.deploy,

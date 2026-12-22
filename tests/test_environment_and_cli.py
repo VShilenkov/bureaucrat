@@ -17,6 +17,21 @@ from bureaucrat.cli import (
 
 
 class EnvironmentAndCliTests(unittest.TestCase):
+    def test_json_and_log_file_options_are_parsed(self):
+        with patch.object(
+            sys,
+            "argv",
+            [
+                "bureaucrat",
+                "--json",
+                "--log-file",
+                "bureaucrat.log",
+            ],
+        ):
+            options = parse_options()
+            self.assertTrue(options.json)
+            self.assertEqual(options.log_file, Path("bureaucrat.log"))
+
     def test_deploy_option_is_parsed(self):
         with patch.object(
             sys,

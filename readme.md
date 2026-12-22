@@ -68,7 +68,7 @@ includes:
 
 tasks:
   - type: import
-    task: "ExampleOrganization::ExamplePerson::Example document image to PDF"
+    task: "ExampleOrganization::ExampleAccount::Example document image to PDF"
 ```
 
 For a relative include path, Bureaucrat searches:
@@ -240,6 +240,166 @@ Use `--debug` with any document command for diagnostic logging:
 ```bash
 bureaucrat --manifest ./manifest.yaml --command check --debug
 ```
+
+Emit one JSON event per line and optionally write the complete log to a file:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command check --json
+bureaucrat --manifest ./manifest.yaml --command check --log-file ./bureaucrat.log
+bureaucrat --manifest ./manifest.yaml --command check --json --log-file ./bureaucrat.log
+```
+
+## Logging design
+
+Logging is available in both human-readable and machine-readable modes:
+
+- stable log levels: `trace`, `debug`, `info`, `warning`, `error`;
+- every event has a run identifier and stable operation code;
+- task messages include task number and task name;
+- paths are printed relative to the workspace or manifest when possible;
+- normal output stays concise and human-readable;
+- `--debug` adds resolved paths, include candidates, variable substitution,
+  task planning, and ordered output generation;
+- `--json` emits one structured event per line, so automation does not need
+  to parse human text;
+- `--log-file <path>` optionally writes the complete run separately from
+  terminal output;
+- secrets and non-path environment values are never automatically rendered;
+- directory validation reports one event per manifest plus a final summary.
+
+Example terminal shape:
+
+```text
+[INFO]  run=... manifest=manifest.yaml command=check
+[INFO]  task=01 CopyTask [OK] Existing.Document.pdf
+[WARN]  task=02 FormTask [MISSING] filled form: Organization.FILL.XXX.20261222.pdf
+[ERROR] code=manifest.invalid-task Task 03 has unsupported type: unknown
+[INFO]  summary valid=0 invalid=1
+```
+
+## Proposed enhancements
+
+The following items are proposals, not implemented behavior. They can be
+removed or reordered independently.
+
+### Manifest schema and compatibility
+
+Add an explicit manifest schema version and a small compatibility API. The
+schema should define required and optional fields, accepted task-local fields,
+deprecated names, and migration behavior. Validation should report the exact
+field, task number, and source file instead of only the resulting Python error.
+
+This also enables separate strict and compatibility modes: strict mode rejects
+unknown fields and ambiguous directives, while compatibility mode emits
+deprecation warnings.
+
+### Machine-readable validation and build reports
+
+Add `--json` and optional structured report files for `check`, `build`,
+`clean`, and directory validation. Each report should contain:
+
+- command and exit code;
+- workspace and manifest paths;
+- environment/account identity when available;
+- task list with type and status;
+- missing, generated, overwritten, and ambiguous paths;
+- include resolution candidates;
+- timing and error codes.
+
+The text report remains the default. JSON/SARIF output makes Bureaucrat usable
+from CI, editors, and wrappers without parsing log text.
+
+### Include graph validation
+
+Extend include loading with a resolver that reports every candidate and the
+selected file. Validate the complete include graph for:
+
+- missing files;
+- nested include attempts;
+- circular imports;
+- duplicate account/namespace/task identifiers;
+- unknown import references;
+- conflicting task names;
+- incompatible task fields.
+
+Resolution should remain deterministic:
+
+```text
+launched manifest directory
+Archive/<current_account>
+Formulars
+```
+
+An include-origin field should be kept for diagnostics even if the manifest
+data is later normalized.
+
+### Transactional build and overwrite policy
+
+Build operations should collect all destinations before writing. Before the
+first write, Bureaucrat should detect:
+
+- existing destination files;
+- two tasks mapping to the same destination;
+- paths escaping the result folder;
+- missing upstream outputs;
+- conflicting planned and real outputs.
+
+Supported overwrite policies can include `fail`, `skip`, and `replace`, with
+`fail` as the safest default. Writes should use temporary files and rollback
+or preserve partial results according to one explicit policy.
+
+### Profiles and account configuration
+
+Add optional configuration profiles for account-specific values. A profile
+could define default context values, include roots, and task behavior for an
+account or organization. Resolution order should be explicit and documented,
+for example:
+
+```text
+built-in environment
+workspace profile
+account profile
+manifest environment
+command-line overrides
+```
+
+### Archive workflow
+
+Add an optional, explicitly enabled workflow for moving a completed process
+from its organizational or process folder into `Archive/<account>/...`.
+Rules should define source, destination, collision handling, date formatting,
+and whether the operation is copy, move, or copy-then-confirm. This feature
+must never run as a side effect of `check`.
+
+### Watch and incremental execution
+
+Add a watch command that observes manifest files, includes, and relevant input
+files. It should recalculate only affected tasks, print one structured run
+summary after each change, and avoid rebuilding unchanged outputs.
+
+Suggested scope boundaries:
+
+- debounce filesystem events;
+- exclude build, dist, `.venv`, `.git`, and cache directories;
+- support explicit watch directories for large workspaces;
+- stop cleanly on interrupt;
+- use the same check/build/clean executor as normal CLI runs.
+
+### Pluggable task types
+
+Support external task plugins that register a task type, validation schema,
+check/build/clean implementation, and optional planned outputs. Plugin loading
+should be declared in the manifest or package configuration and never infer
+code by scanning arbitrary directories.
+
+Each plugin result should use the same task status model:
+
+- `ok`
+- `ok-generated`
+- `missing`
+- `optional`
+- `ambiguous`;
+- `error`.
 
 ## Package builder
 

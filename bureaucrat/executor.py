@@ -1,6 +1,7 @@
 import logging
 
 from .tasks import CopyTask, FormTask, ImageToPdfTask, PdfMergeTask, SkipTask
+from .logging import get_run_id
 
 
 log = logging.getLogger(__name__)
@@ -24,7 +25,18 @@ class BureauExecutor(object):
         command = config.command
         dry_run = config.dry_run
 
-        log.info("%s Start executing %s command for %s", self.__LOG_PREFIX, command, self.manifest.path)
+        log.info(
+            "%s Start executing %s command for %s",
+            self.__LOG_PREFIX,
+            command,
+            self.manifest.path,
+            extra={
+                "code": "run.start",
+                "run_id": get_run_id(),
+                "manifest": str(self.manifest.path),
+                "command": command,
+            },
+        )
 
         if self.manifest.header:
             for line in self.manifest.header.rstrip().splitlines():
@@ -73,5 +85,17 @@ class BureauExecutor(object):
             for line in self.manifest.footer.rstrip().splitlines():
                 log.info("%s %s", self.__LOG_PREFIX, line)
 
+        log.info(
+            "summary manifest=%s command=%s exit_code=%s",
+            self.manifest.path,
+            command,
+            return_code,
+            extra={
+                "code": "run.summary",
+                "run_id": get_run_id(),
+                "manifest": str(self.manifest.path),
+                "command": command,
+            },
+        )
 
         return return_code

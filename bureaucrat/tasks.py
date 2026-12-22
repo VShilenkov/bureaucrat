@@ -24,7 +24,35 @@ class BureauTask(object):
 
     def _log(self, level, message, *args):
         marker = " [DRY-RUN]" if self.dry_run else ""
-        log.log(level, "%s " + message, f"{self.LOG_PREFIX} {self.number}.{marker}", *args)
+        rendered = message % args if args else message
+        marker_text = rendered.split("]", 1)[0].strip(" [") if rendered.startswith("[") else ""
+        code_map = {
+            "OK": "task.ok",
+            "OK-GENERATED": "task.ok-generated",
+            "MISSING": "task.missing",
+            "OPTIONAL": "task.optional",
+            "AMBIGUOUS": "task.ambiguous",
+            "CLEAN": "task.clean",
+            "KEEP": "task.keep",
+            "COPY": "task.copy",
+            "PDF": "task.pdf",
+            "MERGED": "task.merged",
+            "SKIP": "task.skip",
+        }
+        code = code_map.get(marker_text, "task.error" if level >= logging.ERROR else "task.info")
+        log.log(
+            level,
+            "%s " + message,
+            f"{self.LOG_PREFIX} {self.number}.{marker}",
+            *args,
+            extra={
+                "code": code,
+                "task_number": self.number,
+                "task_name": self.definition.get("name"),
+                "task_type": self.definition.get("type"),
+                "manifest": str(getattr(self.environment, "source", "")),
+            },
+        )
 
     def info(self, message, *args):
         self._log(logging.INFO, message, *args)
