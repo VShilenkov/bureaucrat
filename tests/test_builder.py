@@ -11,12 +11,17 @@ class PackageBuilderTests(unittest.TestCase):
         _, install_options = parse_args(["install"])
         _, dev_options = parse_args(["install", "dev"])
         _, dev_flag_options = parse_args(["install", "--dev"])
+        _, test_options = parse_args(["test"])
+        _, test_pattern_options = parse_args(["test", "-p", "test_builder.py"])
 
         self.assertEqual(build_options.command, "build")
         self.assertEqual(install_options.command, "install")
         self.assertFalse(install_options.dev)
         self.assertTrue(dev_options.mode == "dev")
         self.assertTrue(dev_flag_options.dev)
+        self.assertEqual(test_options.command, "test")
+        self.assertEqual(test_options.pattern, "test*.py")
+        self.assertEqual(test_pattern_options.pattern, "test_builder.py")
 
     def test_clean_removes_build_artifacts_without_removing_venv(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

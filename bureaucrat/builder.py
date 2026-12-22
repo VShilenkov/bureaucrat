@@ -70,6 +70,22 @@ class PackageBuilder:
 
         self.run(["-m", "pip", "install", "--upgrade", str(self.repository)])
 
+    def test(self, pattern="test*.py"):
+        self.run(
+            [
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-t",
+                ".",
+                "-p",
+                pattern,
+                "-v",
+            ]
+        )
+
     @staticmethod
     def _venv_python(venv):
         windows_python = venv / "Scripts" / "python.exe"
@@ -109,11 +125,21 @@ class PackageBuilder:
 
 def parse_args(arguments=None):
     parser = argparse.ArgumentParser(
-        description="Build, install, or clean the Bureaucrat Python package",
+        description="Build, install, test, or clean the Bureaucrat Python package",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     subparsers.add_parser("build", help="Build wheel and source distribution")
+    test_parser = subparsers.add_parser(
+        "test",
+        help="Run the unittest suite",
+    )
+    test_parser.add_argument(
+        "-p",
+        "--pattern",
+        default="test*.py",
+        help="Unittest discovery file pattern",
+    )
 
     install_parser = subparsers.add_parser(
         "install",
@@ -153,6 +179,8 @@ def main(arguments=None):
             builder.build()
         elif options.command == "install":
             builder.install(dev=options.dev or options.mode == "dev")
+        elif options.command == "test":
+            builder.test(pattern=options.pattern)
         elif options.command == "clean":
             builder.clean(include_venv=options.venv)
         else:
