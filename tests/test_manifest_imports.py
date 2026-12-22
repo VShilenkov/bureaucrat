@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import yaml
 
-from bureauManifest import BureauManifest
+from bureaucrat.manifest import BureauManifest
 
 
 class ManifestImportsTests(unittest.TestCase):

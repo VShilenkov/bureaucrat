@@ -6,10 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from bureauConfig import Config
-from bureauEnvironment import Environment
-from bureauExecutor import BureauExecutor
-from bureauManifest import BureauManifest
+from .config import Config
+from .environment import Environment
+from .executor import BureauExecutor
+from .manifest import BureauManifest
 
 log = logging.getLogger(__name__)
 

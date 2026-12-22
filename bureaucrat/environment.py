@@ -8,12 +8,10 @@ class Environment(object):
         if config.root is not None:
             self.root = pathlib.Path(config.root).resolve()
         else:
-            # In a PyInstaller build, __file__ points inside the extracted bundle;
-            # use the executable's directory so each document tree can supply its own Formulars.
             if getattr(sys, "frozen", False):
                 self.root = pathlib.Path(sys.executable).parent
             else:
-                self.root = pathlib.Path(__file__).parent
+                self.root = pathlib.Path.cwd().resolve()
         self.source = pathlib.Path.cwd()
         self.config = config
         self.formulars = self.root / "Formulars"

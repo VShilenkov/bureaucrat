@@ -6,9 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from bureauConfig import Config
-from bureauEnvironment import Environment
-from bureaucrat import parse_options
+from bureaucrat.config import Config
+from bureaucrat.environment import Environment
+from bureaucrat.cli import parse_options
 
 
 class EnvironmentAndCliTests(unittest.TestCase):
@@ -30,6 +30,26 @@ class EnvironmentAndCliTests(unittest.TestCase):
 
         self.assertEqual(environment.root, root.resolve())
         self.assertEqual(environment.formulars, root.resolve() / "Formulars")
+
+    def test_omitted_root_uses_current_directory_for_installed_package(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            working_directory = Path(temporary_directory)
+            (working_directory / "Formulars").mkdir()
+            previous_directory = Path.cwd()
+            try:
+                os.chdir(working_directory)
+                environment = Environment(SimpleNamespace(root=None))
+                self.assertTrue(
+                    os.path.samefile(environment.root, working_directory)
+                )
+                self.assertTrue(
+                    os.path.samefile(
+                        environment.formulars,
+                        working_directory / "Formulars",
+                    )
+                )
+            finally:
+                os.chdir(previous_directory)
 
     def test_omitted_root_preserves_frozen_executable_directory_strategy(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

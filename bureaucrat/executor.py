@@ -1,6 +1,6 @@
 import logging
 
-from bureauTasks import CopyTask, FormTask, ImageToPdfTask, PdfMergeTask, SkipTask
+from .tasks import CopyTask, FormTask, ImageToPdfTask, PdfMergeTask, SkipTask
 
 
 log = logging.getLogger(__name__)

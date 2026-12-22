@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from bureauExecutor import BureauExecutor
+from bureaucrat.executor import BureauExecutor
 
 
 class GeneratedInputsTests(unittest.TestCase):
@@ -41,7 +41,7 @@ class GeneratedInputsTests(unittest.TestCase):
                 },
             ]
 
-            with self.assertLogs("bureauTasks", level=logging.INFO) as captured:
+            with self.assertLogs("bureaucrat.tasks", level=logging.INFO) as captured:
                 result = self._execute_check(root, tasks)
 
         output = "\n".join(captured.output)
@@ -74,7 +74,7 @@ class GeneratedInputsTests(unittest.TestCase):
                 },
             ]
 
-            with self.assertLogs("bureauTasks", level=logging.INFO) as captured:
+            with self.assertLogs("bureaucrat.tasks", level=logging.INFO) as captured:
                 result = self._execute_check(root, tasks)
 
         output = "\n".join(captured.output)
@@ -104,7 +104,7 @@ class GeneratedInputsTests(unittest.TestCase):
                 },
             ]
 
-            with self.assertLogs("bureauTasks", level=logging.INFO) as captured:
+            with self.assertLogs("bureaucrat.tasks", level=logging.INFO) as captured:
                 result = self._execute_check(root, tasks)
 
         output = "\n".join(captured.output)
@@ -132,7 +132,7 @@ class GeneratedInputsTests(unittest.TestCase):
                 },
             ]
 
-            with self.assertLogs("bureauTasks", level=logging.INFO) as captured:
+            with self.assertLogs("bureaucrat.tasks", level=logging.INFO) as captured:
                 result = self._execute_check(root, tasks)
 
         output = "\n".join(captured.output)

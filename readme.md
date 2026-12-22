@@ -62,48 +62,78 @@ cannot include other files, and duplicate `namespace`/`name` identifiers or
 unknown import references are manifest errors. A missing include file is
 reported with its resolved path.
 
-## Building a Windows executable
+## Installing as a Python package
 
-Build on Windows using the same Python architecture (32-bit or 64-bit) as the
-target machine. From the project directory, create and activate a virtual
-environment, then install the runtime and packaging dependencies:
+Bureaucrat is installed as a normal Python package. It provides both the
+`bureaucrat` console command and `python -m bureaucrat`.
 
-```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install PyYAML Pillow PyMuPDF pyinstaller
+From Bash:
+
+```bash
+./scripts/install.sh
 ```
 
-By default, the application computes its root from its own location and uses
-the `Formulars` path under that root when resolving manifest variables. In a
-frozen build, the root is the directory containing the executable. Use
-`--root <folder>` to select a different root (the folder must contain
-`Formulars`). A relative root path is resolved from the process current
-working directory. When `--root` is omitted, the default behavior is unchanged. The
-`Formulars` directory and its contents are external runtime data: they are not
-included in the build, but the directory must exist beside the executable at
-runtime. Place the executable bundle in each document tree alongside that
-tree's own `Formulars` directory. Build a console executable:
+From PowerShell:
 
 ```powershell
-python -m PyInstaller --clean --noconfirm --onefile --console --name bureaucrat `
-  --collect-all fitz `
-  .\bureaucrat.py
+.\scripts\install.ps1
 ```
 
-The distributable is the single `dist\bureaucrat.exe` file. PyInstaller
-bundles the Python runtime and dependencies into the executable and extracts
-them to a temporary directory when it runs. Place the required `Formulars`
-directory beside the executable; it remains external document-tree data.
-Test the executable from a process folder containing the manifest and input
-files, so relative manifest paths resolve as expected:
+The installers install the package into the current Python environment and
+include PyYAML, Pillow and PyMuPDF dependencies. Use a virtual environment
+before running an installer if isolated installation is preferred.
+
+Run Bureaucrat from any directory that contains a manifest and document files:
 
 ```powershell
-& ".\dist\bureaucrat.exe" `
-  --manifest .\manifest.yaml --command check --root .\
+bureaucrat --manifest .\manifest.yaml --command check
 ```
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command check
+```
+
+You can also call the package without the console launcher:
+
+```bash
+python -m bureaucrat --manifest ./manifest.yaml --command check
+```
+
+When `--root` is omitted, the environment root is the process working
+directory. Use `--root <folder>` to select a different root; the selected
+folder must contain `Formulars`. The `Formulars` directory remains external
+runtime data and is not packaged into the Python distribution.
 
 Use `--command build` to assemble the package or `--command clean` to remove
-generated files. Add `--debug` for diagnostic output. The executable has a
-console so that command-line logs and errors remain visible.
+generated files. Add `--debug` for diagnostic output.
+
+## Local development
+
+Create an isolated `.venv` and install the source tree in editable mode.
+Editable installation lets the package use changes in the working directory
+without rebuilding or reinstalling it.
+
+From Bash:
+
+```bash
+./scripts/setup-dev.sh
+source .venv/bin/activate
+```
+
+From PowerShell:
+
+```powershell
+.\scripts\setup-dev.ps1
+.\.venv\Scripts\Activate.ps1
+```
+
+Then run the code directly from the repository:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command check
+python -m bureaucrat --manifest ./manifest.yaml --command check
+python -m unittest discover -s tests -t . -v
+```
+
+The editable environment includes the project dependencies and development
+build tooling. Its `.venv` directory is local and excluded from Git.
