@@ -9,6 +9,7 @@ from unittest.mock import patch
 from bureaucrat.config import Config
 from bureaucrat.environment import Environment
 from bureaucrat.cli import (
+    deploy_manifest,
     find_manifest_files,
     parse_options,
     validate_manifest_directory,
@@ -16,6 +17,51 @@ from bureaucrat.cli import (
 
 
 class EnvironmentAndCliTests(unittest.TestCase):
+    def test_deploy_option_is_parsed(self):
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--deploy", "process"],
+        ):
+            options = parse_options()
+            self.assertEqual(options.deploy, "process")
+            self.assertIsNone(options.manifest)
+            self.assertIsNone(options.directory)
+
+    def test_deploy_creates_yaml_template_without_overwrite(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            previous_directory = Path.cwd()
+            try:
+                os.chdir(temporary_directory)
+                exit_code = deploy_manifest("process")
+                destination = Path("process.yaml")
+                self.assertEqual(exit_code, 0)
+                self.assertTrue(destination.is_file())
+                content = destination.read_text(encoding="utf-8")
+                self.assertIn("context:", content)
+                self.assertIn("- type: form", content)
+                self.assertIn("- type: copy", content)
+                self.assertIn("- type: image_to_pdf", content)
+                self.assertIn("- type: pdf_merge", content)
+                self.assertIn("- type: skip", content)
+
+                with self.assertRaisesRegex(FileExistsError, "already exists"):
+                    deploy_manifest("process")
+            finally:
+                os.chdir(previous_directory)
+
+    def test_deploy_rejects_directory_and_invalid_extension(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            previous_directory = Path.cwd()
+            try:
+                os.chdir(temporary_directory)
+                with self.assertRaisesRegex(ValueError, "must not contain"):
+                    deploy_manifest("sub/process")
+                with self.assertRaisesRegex(ValueError, ".yaml or .yml"):
+                    deploy_manifest("process.txt")
+            finally:
+                os.chdir(previous_directory)
+
     def test_manifest_and_directory_options_are_separate(self):
         with patch.object(
             sys,

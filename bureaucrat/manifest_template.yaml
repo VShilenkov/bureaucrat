@@ -1,0 +1,86 @@
+# Copy this file as manifest.yaml in a process folder, then replace the
+# context values and example paths with the values for that document package.
+
+context:
+  person: "YOUR_NAME"
+  process_id: "PROCESS_NAME"
+  target_date: "YYYYMMDD"
+
+environment:
+  # Optional custom values. Built-in values are supplied by Bureaucrat.
+  example: "custom-value"
+
+includes: []
+  # Example: "TaskLibrary/insurance.yaml"
+
+header: |
+  Document package for {context.person}
+
+instructions: |
+  Add instructions for preparing this package.
+
+description: |
+  Describe the purpose of this package.
+
+footer: |
+  Package: {context.process_id} / {context.target_date}
+
+tasks:
+  # Import a reusable task from an include file.
+  # - type: import
+  #   task: "Hanse_Merkur::VSH_AGT::AGT Versicherungsschein img -> pdf"
+
+  - type: form
+    name: "Example form"
+    source: "{environment.formulars}/Organization/Form.Template.pdf"
+    filled_pattern: "Organization.FILL.{context.person}.{context.target_date}.pdf"
+    on_missing: "Missing filled form {task.number}: {task.name}"
+    optional: false
+
+  - type: copy
+    name: "Copy one existing document"
+    path: "input/Existing.Document.pdf"
+    on_missing: "Missing document for {context.person}"
+    optional: false
+
+  # Copy multiple files. Use either path or paths, never both.
+  # - type: copy
+  #   name: "Copy several existing documents"
+  #   paths:
+  #     - "{environment.inbox}/{context.person}/ID/Passport.pdf"
+  #     - "{environment.source}/input/Proof.Of.Address.pdf"
+  #   on_missing: "Missing documents"
+  #   optional: false
+
+  - type: image_to_pdf
+    name: "Convert one image"
+    path: "{environment.inbox}/{context.person}/Documents/Scan.jpg"
+    on_missing: "Missing image for {context.person}"
+    optional: false
+
+  # Convert several images. Use either path or paths, never both.
+  # - type: image_to_pdf
+  #   name: "Convert several images"
+  #   paths:
+  #     - "{environment.inbox}/{context.person}/Documents/Page.01.jpg"
+  #     - "{environment.inbox}/{context.person}/Documents/Page.02.jpg"
+  #   on_missing: "Missing images"
+  #   optional: false
+
+  - type: pdf_merge
+    name: "Assemble package"
+    inputs:
+      - "Existing.Document.pdf"
+      - "Scan.pdf"
+    output: "Organization.PACK.{context.person}.{context.target_date}.pdf"
+
+  - type: skip
+    name: "Optional document not included"
+
+# Relative include paths are resolved relative to the manifest, then
+# Archive/<current_user>, then Formulars.
+# Copy/image paths use their task-specific rules; pdf_merge inputs and output
+# are resolved relative to <manifest-directory>/<context.target_date>.
+# Built-in environment variables: root, source, archive, formulars, inbox,
+# current_user. Context variables are keys under context. Each task also gets
+# task.number and task fields such as task.name.

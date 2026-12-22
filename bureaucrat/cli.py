@@ -1,6 +1,7 @@
 
 import argparse
 import logging
+import importlib.resources
 from pathlib import Path
 
 from .config import Config
@@ -15,6 +16,7 @@ def parse_options():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("-m", "--manifest", type=Path, default=None, help="Path to a manifest file",)
     group.add_argument("-d", "--directory", type=Path, default=None, help="Directory containing manifests",)
+    group.add_argument("-e", "--deploy", type=str, default=None, help="Create a sample manifest in the current directory",)
     parser.add_argument("-c",  "--command", type=str,  default="check",               help="What to do",  choices=["check", "build", "clean"],)
     parser.add_argument("-r",     "--root", type=Path, default=None,                  help="Workspace root directory (must contain Formulars and Archive)",)
     parser.add_argument(         "--debug", action="store_true",                      help="More verbose output",)
@@ -79,6 +81,30 @@ def validate_manifest_directory(config, directory):
     return 1 if invalid else 0
 
 
+def deploy_manifest(name):
+    requested = Path(name)
+    if requested.is_absolute():
+        raise ValueError("Deploy manifest name must be relative to the current directory")
+    if not requested.name or requested.parent != Path("."):
+        raise ValueError("Deploy manifest name must not contain a directory")
+
+    if not requested.suffix:
+        requested = requested.with_suffix(".yaml")
+    if requested.suffix.casefold() not in {".yaml", ".yml"}:
+        raise ValueError("Deploy manifest name must use .yaml or .yml")
+
+    destination = Path.cwd() / requested
+    if destination.exists():
+        raise FileExistsError(f"Manifest already exists: {destination}")
+
+    template = importlib.resources.files("bureaucrat").joinpath(
+        "manifest_template.yaml"
+    )
+    destination.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+    print(f"[DEPLOY] Created manifest template: {destination}")
+    return 0
+
+
 def main():
     def _instantiate(cls, *args):
         try:
@@ -91,6 +117,12 @@ def main():
         return obj
 
     config   = _instantiate(Config, parse_options())
+    if config.deploy is not None:
+        try:
+            return deploy_manifest(config.deploy)
+        except Exception as error:
+            log.error(str(error))
+            return 1
     if config.directory is not None:
         return validate_manifest_directory(config, config.directory)
 

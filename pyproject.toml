@@ -24,3 +24,6 @@ dev = [
 
 [tool.setuptools]
 packages = ["bureaucrat"]
+
+[tool.setuptools.package-data]
+bureaucrat = ["manifest_template.yaml"]

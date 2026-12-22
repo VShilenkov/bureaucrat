@@ -88,42 +88,157 @@ Nested includes are not supported.
 The imported definition replaces the `import` task and receives its final task
 number after expansion.
 
-## Running
+## Use cases
 
-Install the package normally:
+The examples below use the `bureaucrat` command. Every example also works
+through `python -m bureaucrat`.
+
+### Install first
+
+Install from the repository root:
 
 ```bash
 python -m pip install --upgrade .
 ```
 
-Run it from a directory containing the manifest and document inputs:
+For editable development installation:
+
+```bash
+python -m bureaucrat install dev
+```
+
+### 1. Create a new manifest
+
+1. Open a process directory.
+2. Create a complete example manifest:
+
+```bash
+bureaucrat --deploy manifest.yaml
+```
+
+For a custom basename, the `.yaml` extension is added automatically:
+
+```bash
+bureaucrat --deploy process
+```
+
+The short form is `-e`:
+
+```bash
+bureaucrat -e manifest.yml
+```
+
+The command creates the file only when it does not exist yet. It never
+overwrites an existing manifest.
+
+### 2. Edit the manifest
+
+1. Open the generated file.
+2. Replace `context` values such as `person`, `process_id`, and `target_date`.
+3. Replace or remove example tasks.
+4. Define input paths through absolute paths or the workspace variables:
+   `environment.archive`, `environment.formulars`, `environment.inbox`,
+   `environment.root`, `environment.source`, and `environment.current_user`.
+5. Add an `includes` entry when reusable task definitions should be imported.
+
+The result folder is:
+
+```text
+<manifest directory>/<context.target_date>
+```
+
+### 3. Validate one manifest
+
+Run Bureaucrat from the process directory:
 
 ```bash
 bureaucrat --manifest ./manifest.yaml --command check
-python -m bureaucrat --manifest ./manifest.yaml --command check
 ```
 
-Passing `--directory` validates all discoverable manifest files under that
-directory:
+The `check` command validates task definitions and inspects inputs and
+planned outputs without creating the package. Use `--dry-run` to keep build
+and clean operations from changing files:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command build --dry-run
+```
+
+Use `--root <folder>` when Bureaucrat cannot find the workspace containing
+`Archive` and `Formulars` automatically:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --root ./ --command check
+```
+
+### 4. Build a package from one manifest
+
+1. Validate the manifest first.
+2. Ensure every required input exists.
+3. Run the build:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command build
+```
+
+The result is written under
+`<manifest directory>/<context.target_date>`.
+
+To preview build actions without writing files:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command build --dry-run
+```
+
+To remove generated files declared by the tasks:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command clean
+```
+
+### 5. Validate a directory and all descendants
+
+To validate every discoverable manifest below a directory:
 
 ```bash
 bureaucrat --directory ./Archive/VSH
 ```
 
-Discovery accepts `manifest.yaml`, `manifest.yml`, `*.manifest.yaml`, and
-`*.manifest.yml`. Build, dependency, Git, and virtual-environment directories
-are skipped. The command prints `[OK]` or `[FAIL]` for every discovered
-manifest and ends with a valid/invalid summary. It returns exit code 1 if any
-manifest fails or none are found.
+The short form is `-d`:
 
-Commands:
+```bash
+bureaucrat -d ./Archive/VSH
+```
+
+Discovery is recursive and accepts:
+
+- `manifest.yaml`
+- `manifest.yml`
+- `*.manifest.yaml`
+- `*.manifest.yml`
+
+Directories named `.venv`, `build`, `dist`, `__pycache__`, or `.git` are
+skipped.
+
+For every found file the report prints:
 
 ```text
---command check   inspect inputs and planned outputs
---command build   assemble the package
---command clean   remove generated outputs
---dry-run         perform no write operations
---debug           enable diagnostic logging
+[OK]   <manifest-path>: <task-count> task(s)
+[FAIL] <manifest-path>: <error>
+```
+
+The final line is:
+
+```text
+Summary: <valid-count> valid, <invalid-count> invalid
+```
+
+The directory mode returns exit code `1` when at least one manifest is invalid
+or no manifests are found.
+
+Use `--debug` with any document command for diagnostic logging:
+
+```bash
+bureaucrat --manifest ./manifest.yaml --command check --debug
 ```
 
 ## Package builder

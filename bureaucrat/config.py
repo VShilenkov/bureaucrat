@@ -17,16 +17,19 @@ class Config(object):
             if getattr(options, 'directory', None) is not None
             else None
         )
+        self.deploy = getattr(options, 'deploy', None)
         self.root = getattr(options, 'root', None)
         self.command = options.command
         self.dry_run = bool(getattr(options, 'dry_run', False))
 
-        if self.manifest is not None and self.directory is not None:
+        if sum(value is not None for value in (self.manifest, self.directory, self.deploy)) > 1:
             raise ValueError(
-                "ERROR: Use --manifest or --directory, not both"
+                "ERROR: Use --manifest, --directory, or --deploy, not multiple"
             )
 
-        if self.directory is not None:
+        if self.deploy is not None:
+            pass
+        elif self.directory is not None:
             if not self.directory.exists():
                 raise FileNotFoundError(
                     f"ERROR: Manifest directory not found: {self.directory}"
@@ -72,11 +75,13 @@ class Config(object):
             "   %-16s = %s\n"
             "   %-16s = %s\n"
             "   %-16s = %s\n"
+            "   %-16s = %s\n"
             "   %-16s = %s\n" % (
                 self.__LOG_PREFIX,
                 'debug', self.debug,
                 'manifest', self.manifest,
                 'directory', self.directory,
+                'deploy', self.deploy,
                 'root', self.root,
                 'command', self.command,
                 'dry_run', self.dry_run,
