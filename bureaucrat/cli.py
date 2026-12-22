@@ -17,7 +17,7 @@ def parse_options():
     parser = argparse.ArgumentParser(description="Validate and assemble a document package")
     parser.add_argument("-m", "--manifest", type=Path, default=Path("manifest.yaml"), help="Path to manifest file",)
     parser.add_argument("-c",  "--command", type=str,  default="check",               help="What to do",  choices=["check", "build", "clean"],)
-    parser.add_argument("-r",     "--root", type=Path, default=None,                  help="Environment root directory (must contain Formulars)",)
+    parser.add_argument("-r",     "--root", type=Path, default=None,                  help="Workspace root directory (must contain Formulars and Archive)",)
     parser.add_argument(         "--debug", action="store_true",                      help="More verbose output",)
     parser.add_argument(       "--dry-run", action="store_true", dest="dry_run",      help="Do not perform write operations",)
 

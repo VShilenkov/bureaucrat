@@ -5,6 +5,10 @@ a document package. It shows every supported task type (`form`, `copy`,
 `image_to_pdf`, `pdf_merge`, and `skip`), including the single-file and
 multiple-file forms for `copy` and `image_to_pdf`.
 
+The document workspace is organized as one root with `Archive` and `Formulars`.
+Documents accumulated under `Archive`, reusable templates under `Formulars`,
+and optionally documents being processed can be placed under `Inbox`.
+
 The output folder is the manifest's directory followed by `context.target_date`.
 Relative paths for `form.source`, `copy`, and `image_to_pdf` are resolved from
 the process current working directory. Relative `pdf_merge.inputs` and
@@ -99,10 +103,42 @@ You can also call the package without the console launcher:
 python -m bureaucrat --manifest ./manifest.yaml --command check
 ```
 
-When `--root` is omitted, the environment root is the process working
-directory. Use `--root <folder>` to select a different root; the selected
-folder must contain `Formulars`. The `Formulars` directory remains external
-runtime data and is not packaged into the Python distribution.
+The workspace has two required sibling directories:
+
+```text
+<root>/
+├── Archive/
+└── Formulars/
+```
+
+`Archive` stores accumulated documents and `Formulars` contains reusable
+document templates. `Inbox` is optional and may be absent.
+
+When `--root` is omitted, Bureaucrat searches the process working directory
+and its parents for a workspace containing `Archive` and `Formulars`.
+`Inbox` is optional and is not required to identify the workspace.
+This supports running the command from folders such as
+`<root>/Inbox/VSH` or `<root>/Inbox/MLI`. Use `--root <folder>` to select a
+workspace explicitly.
+
+Manifest environment variables expose these locations:
+
+```yaml
+environment:
+  archive: "{environment.archive}"
+  inbox: "{environment.inbox}"
+  formulars: "{environment.formulars}"
+  current_user: "{environment.current_user}"
+```
+
+`current_user` is filled from the first directory below `Archive` when the
+process is launched from `Archive/<user_name>/...`. For example, launching
+from `Archive/VSH/AGT_MAG` sets `current_user` to `VSH`. Outside `Archive`,
+including inside `Inbox`, it is an empty string. Inbox does not currently add
+its own paths or variables to task processing.
+
+The directories remain external runtime data and are not packaged into the
+Python distribution.
 
 Use `--command build` to assemble the package or `--command clean` to remove
 generated files. Add `--debug` for diagnostic output.

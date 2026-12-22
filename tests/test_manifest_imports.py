@@ -14,6 +14,9 @@ class ManifestImportsTests(unittest.TestCase):
             root=root,
             source=root,
             formulars=root / "Formulars",
+            archive=root / "Archive",
+            inbox=root / "Inbox",
+            current_user="",
         )
 
     def _write_yaml(self, path, data):

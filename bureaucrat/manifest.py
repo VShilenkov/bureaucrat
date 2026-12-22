@@ -63,6 +63,9 @@ class BureauManifest(object):
             "root": str(environment.root),
             "source": str(environment.source),
             "formulars": str(environment.formulars),
+            "archive": str(environment.archive),
+            "inbox": str(environment.inbox),
+            "current_user": environment.current_user,
         }
         self.environment = self._normalize(
             self.environment,

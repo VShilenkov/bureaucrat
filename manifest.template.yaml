@@ -11,13 +11,14 @@ context:
 # includes:
 #   - "TaskLibrary/insurance.yaml"
 
-# These three names are supplied by the application and override any values
-# with the same names here. You may add your own environment variables.
-#   root: application/project root
+# These names are supplied by the application and override any values with
+# the same names here. You may add your own environment variables.
+#   root: common workspace root
 #   source: current working directory when the application is started
 #   formulars: <root>/Formulars
-# environment:
-#   archive: "{environment.root}/Archive"
+#   archive: <root>/Archive
+#   inbox: <root>/Inbox (optional directory)
+#   current_user: first directory below <root>/Archive, or empty outside it
 
 header: |
   Document package for {context.person}
@@ -60,7 +61,7 @@ tasks:
   # - type: copy
   #   name: "Copy several existing documents"
   #   paths:
-  #     - "{environment.root}/{context.person}/ID/Passport.pdf"
+  #     - "{environment.inbox}/{context.person}/ID/Passport.pdf"
   #     - "{environment.source}/input/Proof.Of.Address.pdf"
   #   optional: false
 
@@ -68,7 +69,7 @@ tasks:
   # process current working directory. The PDF is written to the output folder.
   - type: image_to_pdf
     name: "Convert one image"
-    path: "{environment.root}/{context.person}/Documents/Scan.jpg"
+    path: "{environment.inbox}/{context.person}/Documents/Scan.jpg"
     on_missing: "Missing image for {context.person}"
     optional: false
 
@@ -77,8 +78,8 @@ tasks:
   # - type: image_to_pdf
   #   name: "Convert several images"
   #   paths:
-  #     - "{environment.root}/{context.person}/Documents/Page.01.jpg"
-  #     - "{environment.root}/{context.person}/Documents/Page.02.jpg"
+  #     - "{environment.inbox}/{context.person}/Documents/Page.01.jpg"
+  #     - "{environment.inbox}/{context.person}/Documents/Page.02.jpg"
   #   optional: false
 
   # Merge PDFs into one PDF. Relative inputs are resolved from the output
