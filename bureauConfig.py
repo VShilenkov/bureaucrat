@@ -7,6 +7,7 @@ class Config(object):
     def __init__(self, options):
         self.debug = bool(getattr(options, 'debug', False))
         self.manifest = options.manifest.absolute()
+        self.root = getattr(options, 'root', None)
         self.command = options.command
         self.dry_run = bool(getattr(options, 'dry_run', False))
         if not self.manifest.is_file():
@@ -29,10 +30,12 @@ class Config(object):
             "   %-16s = %s\n"
             "   %-16s = %s\n"
             "   %-16s = %s\n"
+            "   %-16s = %s\n"
             "   %-16s = %s\n" % (
                 self.__LOG_PREFIX,
                 'debug', self.debug,
                 'manifest', self.manifest,
+                'root', self.root,
                 'command', self.command,
                 'dry_run', self.dry_run,
             )

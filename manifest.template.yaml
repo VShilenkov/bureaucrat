@@ -6,6 +6,11 @@ context:
   process_id: "PROCESS_NAME"
   target_date: "YYYYMMDD"
 
+# Reusable task definitions can be loaded from YAML files. Relative include
+# paths are relative to this manifest and can use {environment.*} variables.
+# includes:
+#   - "TaskLibrary/insurance.yaml"
+
 # These three names are supplied by the application and override any values
 # with the same names here. You may add your own environment variables.
 #   root: application/project root
@@ -27,6 +32,11 @@ footer: |
   Package: {context.process_id} / {context.target_date}
 
 tasks:
+  # Include a task-library definition by namespace::name. If namespace itself
+  # contains "::", the final separator is the boundary before the task name.
+  # - type: import
+  #   task: "Hanse_Merkur::VSH_AGT::AGT Versicherungsschein img -> pdf"
+
   # FormTask checks the template source (if supplied; relative paths are
   # relative to the current working directory) and searches the output folder
   # for filled_pattern. It does not fill the form.
