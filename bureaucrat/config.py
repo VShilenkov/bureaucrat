@@ -23,13 +23,23 @@ class Config(object):
         self.json_output = bool(getattr(options, 'json', False))
         log_file = getattr(options, 'log_file', None)
         self.log_file = Path(log_file).expanduser().resolve() if log_file else None
+        self.log_level = getattr(options, 'log_level', None)
+        self.log_format = getattr(options, 'log_format', None)
         self.root = getattr(options, 'root', None)
-        self.command = options.command
+        explicit_command = getattr(options, 'command', None)
+        self.command = explicit_command or "check"
         self.dry_run = bool(getattr(options, 'dry_run', False))
 
         if sum(value is not None for value in (self.manifest, self.directory, self.deploy)) > 1:
             raise ValueError(
                 "ERROR: Use --manifest, --directory, or --deploy, not multiple"
+            )
+
+        if explicit_command is not None and (
+            self.directory is not None or self.deploy is not None
+        ):
+            raise ValueError(
+                "ERROR: --command is only compatible with --manifest"
             )
 
         if self.deploy is not None:
@@ -69,6 +79,8 @@ class Config(object):
             debug=self.debug,
             json_output=self.json_output,
             log_file=self.log_file,
+            log_level=self.log_level,
+            log_format=self.log_format,
         )
 
     def __str__(self):
@@ -82,11 +94,15 @@ class Config(object):
             "   %-16s = %s\n"
             "   %-16s = %s\n"
             "   %-16s = %s\n"
+            "   %-16s = %s\n"
+            "   %-16s = %s\n"
             "   %-16s = %s\n" % (
                 self.__LOG_PREFIX,
                 'debug', self.debug,
                 'json', self.json_output,
                 'log_file', self.log_file,
+                'log_level', self.log_level,
+                'log_format', self.log_format,
                 'manifest', self.manifest,
                 'directory', self.directory,
                 'deploy', self.deploy,

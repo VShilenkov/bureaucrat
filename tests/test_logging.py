@@ -12,6 +12,33 @@ from bureaucrat.logging import (
 
 
 class LoggingTests(unittest.TestCase):
+    def test_log_level_controls_bureaucrat_logger(self):
+        configure_logging(log_level="warning")
+        package_logger = logging.getLogger("bureaucrat")
+        self.assertFalse(package_logger.isEnabledFor(logging.INFO))
+        self.assertTrue(package_logger.isEnabledFor(logging.WARNING))
+
+        configure_logging(log_level="trace")
+        package_logger = logging.getLogger("bureaucrat")
+        self.assertTrue(package_logger.isEnabledFor(5))
+
+    def test_explicit_log_level_wins_over_debug_alias(self):
+        configure_logging(debug=True, log_level="error")
+        package_logger = logging.getLogger("bureaucrat")
+        self.assertFalse(package_logger.isEnabledFor(logging.WARNING))
+        self.assertTrue(package_logger.isEnabledFor(logging.ERROR))
+
+    def test_debug_mode_only_changes_bureaucrat_package_level(self):
+        configure_logging(debug=False)
+        package_logger = logging.getLogger("bureaucrat")
+        self.assertFalse(package_logger.isEnabledFor(logging.DEBUG))
+        self.assertEqual(logging.getLogger().level, logging.WARNING)
+
+        configure_logging(debug=True)
+        package_logger = logging.getLogger("bureaucrat")
+        self.assertTrue(package_logger.isEnabledFor(logging.DEBUG))
+        self.assertEqual(logging.getLogger().level, logging.WARNING)
+
     def test_json_formatter_emits_structured_fields(self):
         record = logging.LogRecord(
             name="bureaucrat.tasks",

@@ -2,6 +2,9 @@ import os
 import sys
 import tempfile
 import unittest
+import logging
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -17,6 +20,44 @@ from bureaucrat.cli import (
 
 
 class EnvironmentAndCliTests(unittest.TestCase):
+    def test_help_shows_defaults_and_mode_restrictions(self):
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["bureaucrat", "--help"]):
+            with redirect_stdout(output):
+                with self.assertRaises(SystemExit):
+                    parse_options()
+        help_text = output.getvalue()
+        self.assertIn("default: check", help_text)
+        self.assertIn("default: info", help_text)
+        self.assertIn("default: text", help_text)
+        self.assertIn("incompatible", help_text)
+        self.assertIn("logging:", help_text)
+
+    def test_command_default_is_check_and_directory_rejects_command(self):
+        with patch.object(sys, "argv", ["bureaucrat", "--manifest", "manifest.yaml"]):
+            options = parse_options()
+            self.assertIsNone(options.command)
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            manifest = Path(temporary_directory) / "manifest.yaml"
+            manifest.touch()
+            with self.assertRaisesRegex(ValueError, "--command is only compatible"):
+                Config(
+                    SimpleNamespace(
+                        manifest=None,
+                        directory=Path(temporary_directory),
+                        deploy=None,
+                        command="build",
+                        debug=False,
+                        json=False,
+                        log_file=None,
+                        log_level=None,
+                        log_format=None,
+                        root=None,
+                        dry_run=False,
+                    )
+                )
+
     def test_json_and_log_file_options_are_parsed(self):
         with patch.object(
             sys,
@@ -30,6 +71,25 @@ class EnvironmentAndCliTests(unittest.TestCase):
         ):
             options = parse_options()
             self.assertTrue(options.json)
+            self.assertEqual(options.log_file, Path("bureaucrat.log"))
+
+    def test_logging_options_are_parsed_as_one_group(self):
+        with patch.object(
+            sys,
+            "argv",
+            [
+                "bureaucrat",
+                "--log-level",
+                "warning",
+                "--log-format",
+                "json",
+                "--log-file",
+                "bureaucrat.log",
+            ],
+        ):
+            options = parse_options()
+            self.assertEqual(options.log_level, "warning")
+            self.assertEqual(options.log_format, "json")
             self.assertEqual(options.log_file, Path("bureaucrat.log"))
 
     def test_deploy_option_is_parsed(self):
@@ -148,15 +208,11 @@ class EnvironmentAndCliTests(unittest.TestCase):
                 dry_run=False,
             )
 
-            with patch("builtins.print") as printed:
+            with self.assertLogs("bureaucrat", level=logging.INFO) as captured:
                 exit_code = validate_manifest_directory(config, root)
 
             self.assertEqual(exit_code, 1)
-            output = " ".join(
-                str(call.args[0])
-                for call in printed.call_args_list
-                if call.args
-            )
+            output = "\n".join(captured.output)
             self.assertIn("[NONE]", output)
             self.assertIn("0 valid, 0 invalid", output)
 
@@ -186,15 +242,11 @@ class EnvironmentAndCliTests(unittest.TestCase):
                 dry_run=False,
             )
 
-            with patch("builtins.print") as printed:
+            with self.assertLogs("bureaucrat", level=logging.INFO) as captured:
                 exit_code = validate_manifest_directory(config, root)
 
             self.assertEqual(exit_code, 1)
-            output = "\n".join(
-                str(call.args[0])
-                for call in printed.call_args_list
-                if call.args
-            )
+            output = "\n".join(captured.output)
             self.assertIn("[OK]", output)
             self.assertIn("[FAIL]", output)
             self.assertIn("1 valid, 1 invalid", output)

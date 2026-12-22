@@ -60,30 +60,76 @@ class TextFormatter(logging.Formatter):
         return f"[{record.levelname}] {prefix} {record.getMessage()}"
 
 
-def configure_logging(debug=False, json_output=False, log_file=None):
+LOG_LEVELS = {
+    "trace": TRACE,
+    "debug": logging.DEBUG,
+    "info": logging.INFO,
+    "warning": logging.WARNING,
+    "error": logging.ERROR,
+    "critical": logging.CRITICAL,
+}
+
+
+def configure_logging(
+    debug=False,
+    json_output=False,
+    log_file=None,
+    log_level=None,
+    log_format=None,
+):
+    if log_format is None:
+        log_format = "json" if json_output else "text"
+    elif json_output and log_format != "json":
+        raise ValueError("--json cannot be combined with --log-format text")
+
+    if log_level is None:
+        level_name = "debug" if debug else "info"
+    else:
+        level_name = str(log_level).lower()
+        if level_name not in LOG_LEVELS:
+            raise ValueError(
+                f"Unknown log level: {level_name}"
+            )
+
+    if log_format not in {"text", "json"}:
+        raise ValueError(
+            f"Unknown log format: {log_format}"
+        )
+
+    json_output = log_format == "json"
     root = logging.getLogger()
     for handler in list(root.handlers):
         root.removeHandler(handler)
         handler.close()
 
-    level = logging.DEBUG if debug else logging.INFO
-    root.setLevel(level)
+    package_level = LOG_LEVELS[level_name]
+    root.setLevel(logging.WARNING)
+
+    formatter = JsonFormatter() if json_output else TextFormatter()
+
+    package_logger = logging.getLogger("bureaucrat")
+    for handler in list(package_logger.handlers):
+        package_logger.removeHandler(handler)
+        handler.close()
+    package_logger.setLevel(package_level)
+    package_logger.propagate = False
 
     terminal = logging.StreamHandler(sys.stdout)
-    terminal.setFormatter(
-        JsonFormatter() if json_output else TextFormatter()
-    )
-    root.addHandler(terminal)
+    terminal.setFormatter(formatter)
+    package_logger.addHandler(terminal)
 
     if log_file:
         path = Path(log_file).expanduser().resolve()
         path.parent.mkdir(parents=True, exist_ok=True)
         file_handler = logging.FileHandler(path, encoding="utf-8")
-        file_handler.setLevel(level)
-        file_handler.setFormatter(
-            JsonFormatter() if json_output else TextFormatter()
-        )
-        root.addHandler(file_handler)
+        file_handler.setLevel(package_level)
+        file_handler.setFormatter(formatter)
+        package_logger.addHandler(file_handler)
+
+    external_terminal = logging.StreamHandler(sys.stdout)
+    external_terminal.setLevel(logging.WARNING)
+    external_terminal.setFormatter(formatter)
+    root.addHandler(external_terminal)
 
     logging.captureWarnings(True)
 
@@ -99,12 +145,4 @@ def event(level, message, code="generic", logger=None, **context):
 
 
 def emit_terminal(message, level=logging.INFO, code="generic", **context):
-    root = logging.getLogger()
-    json_output = any(
-        isinstance(handler.formatter, JsonFormatter)
-        for handler in root.handlers
-    )
-    if json_output:
-        event(level, message, code=code, **context)
-    else:
-        print(message)
+    event(level, message, code=code, logger=logging.getLogger("bureaucrat"), **context)

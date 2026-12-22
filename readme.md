@@ -203,6 +203,9 @@ To validate every discoverable manifest below a directory:
 bureaucrat --directory ./Archive/XXX
 ```
 
+`--command` is available only with `--manifest`. It cannot be combined with
+`--directory` or `--deploy`.
+
 The short form is `-d`:
 
 ```bash
@@ -235,19 +238,20 @@ Summary: <valid-count> valid, <invalid-count> invalid
 The directory mode returns exit code `1` when at least one manifest is invalid
 or no manifests are found.
 
-Use `--debug` with any document command for diagnostic logging:
+Use the logging option package with any document command:
 
 ```bash
-bureaucrat --manifest ./manifest.yaml --command check --debug
+bureaucrat --manifest ./manifest.yaml --command check \
+  --log-level debug \
+  --log-format text \
+  --log-file ./bureaucrat.log
 ```
 
-Emit one JSON event per line and optionally write the complete log to a file:
-
-```bash
-bureaucrat --manifest ./manifest.yaml --command check --json
-bureaucrat --manifest ./manifest.yaml --command check --log-file ./bureaucrat.log
-bureaucrat --manifest ./manifest.yaml --command check --json --log-file ./bureaucrat.log
-```
+Supported levels are `trace`, `debug`, `info`, `warning`, `error`, and
+`critical`. Formats are `text` and `json`. `--json` remains as an alias for
+`--log-format json`, and `--debug` remains as an alias for
+`--log-level debug`.
+The default level is `info`, and the default format is `text`.
 
 ## Logging design
 
