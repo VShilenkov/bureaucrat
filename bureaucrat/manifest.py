@@ -65,7 +65,7 @@ class BureauManifest(object):
             "formulars": str(environment.formulars),
             "archive": str(environment.archive),
             "inbox": str(environment.inbox),
-            "current_user": environment.current_user,
+            "current_account": environment.current_account,
         }
         self.environment = self._normalize(
             self.environment,
@@ -134,10 +134,10 @@ class BureauManifest(object):
 
             candidates = []
             candidates.append(self.path.parent / resolved)
-            current_user = self.environment.get("current_user")
-            if current_user:
+            current_account = self.environment.get("current_account")
+            if current_account:
                 candidates.append(
-                    Path(self.environment["archive"]) / current_user / resolved
+                    Path(self.environment["archive"]) / current_account / resolved
                 )
             candidates.append(
                 Path(self.environment["formulars"]) / resolved

@@ -16,7 +16,7 @@ class ManifestImportsTests(unittest.TestCase):
             formulars=root / "Formulars",
             archive=root / "Archive",
             inbox=root / "Inbox",
-            current_user="",
+            current_account="",
         )
 
     def _write_yaml(self, path, data):
@@ -30,19 +30,19 @@ class ManifestImportsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             self._write_yaml(
-                root / "library" / "insurance.yaml",
+                root / "library" / "example.yaml",
                 {
                     "tasks": [
                         {
                             "type": "image_to_pdf",
-                            "namespace": "{task.organization}::{task.person}",
-                            "name": "insurance scan",
-                            "organization": "Hanse_Merkur",
-                            "person": "VSH_AGT",
-                            "cwd": "{environment.root}/AGT_MAG/Insurance",
+                            "namespace": "{task.organization}::{task.account}",
+                            "name": "example scan",
+                            "organization": "ExampleOrganization",
+                            "account": "ExampleAccount",
+                            "cwd": "{environment.root}/ExampleProcess/Documents",
                             "date": "20231008",
                             "paths": [
-                                "{task.cwd}/{task.organization}.{task.person}.{task.date}.01.jpg",
+                                "{task.cwd}/{task.organization}.{task.account}.{task.date}.01.jpg",
                             ],
                         },
                     ],
@@ -56,13 +56,13 @@ class ManifestImportsTests(unittest.TestCase):
                         "task_library": "{environment.root}/library",
                     },
                     "includes": [
-                        "{environment.task_library}/insurance.yaml",
+                        "{environment.task_library}/example.yaml",
                     ],
                     "tasks": [
                         {"type": "skip", "name": "before import"},
                         {
                             "type": "import",
-                            "task": "Hanse_Merkur::VSH_AGT::insurance scan",
+                            "task": "ExampleOrganization::ExampleAccount::example scan",
                         },
                         {"type": "skip", "name": "after import"},
                     ],
@@ -80,12 +80,15 @@ class ManifestImportsTests(unittest.TestCase):
         )
         imported = manifest.tasks[1]
         self.assertEqual(imported["number"], "02")
-        self.assertEqual(imported["namespace"], "Hanse_Merkur::VSH_AGT")
+        self.assertEqual(
+            imported["namespace"],
+            "ExampleOrganization::ExampleAccount",
+        )
         self.assertEqual(len(imported["paths"]), 1)
         self.assertEqual(
             Path(imported["paths"][0]),
-            root / "AGT_MAG" / "Insurance"
-            / "Hanse_Merkur.VSH_AGT.20231008.01.jpg",
+            root / "ExampleProcess" / "Documents"
+            / "ExampleOrganization.ExampleAccount.20231008.01.jpg",
         )
 
     def test_included_task_without_namespace_is_not_exported(self):
@@ -165,13 +168,13 @@ class ManifestImportsTests(unittest.TestCase):
             f"Include not found: {root.resolve() / 'library' / 'missing.yaml'}",
         )
 
-    def test_relative_include_prefers_manifest_then_current_user_then_formulars(self):
+    def test_relative_include_prefers_manifest_then_current_account_then_formulars(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             manifest_library = root / "library.yaml"
-            user_library = root / "Archive" / "VSH" / "library.yaml"
+            account_library = root / "Archive" / "XXX" / "library.yaml"
+            account_library.parent.mkdir(parents=True)
             formulars_library = root / "Formulars" / "library.yaml"
-            user_library.parent.mkdir(parents=True)
             formulars_library.parent.mkdir(parents=True)
             self._write_yaml(
                 manifest_library,
@@ -186,13 +189,13 @@ class ManifestImportsTests(unittest.TestCase):
                 },
             )
             self._write_yaml(
-                user_library,
+                account_library,
                 {
                     "tasks": [
                         {
                             "type": "skip",
                             "namespace": "shared",
-                            "name": "user task",
+                            "name": "account task",
                         }
                     ]
                 },
@@ -219,7 +222,7 @@ class ManifestImportsTests(unittest.TestCase):
                 },
             )
             environment = self._environment(root)
-            environment.current_user = "VSH"
+            environment.current_account = "XXX"
             environment.archive = root / "Archive"
             environment.formulars = root / "Formulars"
 
@@ -254,7 +257,7 @@ class ManifestImportsTests(unittest.TestCase):
                 },
             )
             environment = self._environment(root)
-            environment.current_user = ""
+            environment.current_account = ""
             environment.archive = root / "Archive"
             environment.formulars = root / "Formulars"
 

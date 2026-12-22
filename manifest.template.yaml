@@ -2,16 +2,16 @@
 # context values and example paths with the values for that document package.
 
 context:
-  person: "YOUR_NAME"
+  account: "XXX"
   process_id: "PROCESS_NAME"
   target_date: "YYYYMMDD"
 
 # Reusable task definitions can be loaded from YAML files. Relative include
 # paths are resolved first relative to the manifest, then from
-# Archive/<current_user>, and finally from Formulars. Include paths can use
+# Archive/<current_account>, and finally from Formulars. Include paths can use
 # {environment.*} variables.
 # includes:
-#   - "TaskLibrary/insurance.yaml"
+#   - "TaskLibrary/example.yaml"
 
 # These names are supplied by the application and override any values with
 # the same names here. You may add your own environment variables.
@@ -20,10 +20,10 @@ context:
 #   formulars: <root>/Formulars
 #   archive: <root>/Archive
 #   inbox: <root>/Inbox (optional directory)
-#   current_user: first directory below <root>/Archive, or empty outside it
+#   current_account: first directory below <root>/Archive, or empty outside it
 
 header: |
-  Document package for {context.person}
+  Document package for {context.account}
 
 instructions: |
   Add instructions for preparing this package.
@@ -38,7 +38,7 @@ tasks:
   # Include a task-library definition by namespace::name. If namespace itself
   # contains "::", the final separator is the boundary before the task name.
   # - type: import
-  #   task: "Hanse_Merkur::VSH_AGT::AGT Versicherungsschein img -> pdf"
+  #   task: "ExampleOrganization::ExampleAccount::Example document image to PDF"
 
   # FormTask checks the template source (if supplied; relative paths are
   # relative to the current working directory) and searches the output folder
@@ -46,7 +46,7 @@ tasks:
   - type: form
     name: "Example form"
     source: "{environment.formulars}/Organization/Form.Template.pdf"
-    filled_pattern: "Organization.FILL.{context.person}.{context.target_date}.pdf"
+    filled_pattern: "Organization.FILL.{context.account}.{context.target_date}.pdf"
     on_missing: "Missing filled form {task.number}: {task.name}"
     optional: false
 
@@ -55,7 +55,7 @@ tasks:
   - type: copy
     name: "Copy one existing document"
     path: "input/Existing.Document.pdf"
-    on_missing: "Missing document for {context.person}"
+    on_missing: "Missing document for {context.account}"
     optional: false
 
   # To copy several files instead, use paths (a non-empty list) and remove
@@ -63,7 +63,7 @@ tasks:
   # - type: copy
   #   name: "Copy several existing documents"
   #   paths:
-  #     - "{environment.inbox}/{context.person}/ID/Passport.pdf"
+  #     - "{environment.inbox}/{context.account}/ID/Passport.pdf"
   #     - "{environment.source}/input/Proof.Of.Address.pdf"
   #   optional: false
 
@@ -71,8 +71,8 @@ tasks:
   # process current working directory. The PDF is written to the output folder.
   - type: image_to_pdf
     name: "Convert one image"
-    path: "{environment.inbox}/{context.person}/Documents/Scan.jpg"
-    on_missing: "Missing image for {context.person}"
+    path: "{environment.inbox}/{context.account}/Documents/Scan.jpg"
+    on_missing: "Missing image for {context.account}"
     optional: false
 
   # To convert several images instead, use paths (a non-empty list) and remove
@@ -80,8 +80,8 @@ tasks:
   # - type: image_to_pdf
   #   name: "Convert several images"
   #   paths:
-  #     - "{environment.inbox}/{context.person}/Documents/Page.01.jpg"
-  #     - "{environment.inbox}/{context.person}/Documents/Page.02.jpg"
+  #     - "{environment.inbox}/{context.account}/Documents/Page.01.jpg"
+  #     - "{environment.inbox}/{context.account}/Documents/Page.02.jpg"
   #   optional: false
 
   # Merge PDFs into one PDF. Relative inputs are resolved from the output
@@ -94,7 +94,6 @@ tasks:
     inputs:
       - "Existing.Document.pdf"
       - "Scan.pdf"
-    output: "Organization.PACK.{context.person}.{context.target_date}.pdf"
 
   # A placeholder task: it logs the name and performs no file operation.
   - type: skip

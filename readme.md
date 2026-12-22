@@ -17,7 +17,7 @@ The workspace root has two required directories:
 
 When `--root` is omitted, Bureaucrat searches the launch directory and its
 parents for `Archive` and `Formulars`. The search also works when launched
-from `Inbox/VSH`, `Inbox/MLI`, or another workspace subdirectory.
+from an organizational folder inside the workspace or any other descendant.
 
 Use `--root <folder>` to specify the workspace explicitly.
 
@@ -32,11 +32,11 @@ environment:
   archive: "<workspace root>/Archive"
   formulars: "<workspace root>/Formulars"
   inbox: "<workspace root>/Inbox"
-  current_user: "<Archive user>"
+  current_account: "<Archive account>"
 ```
 
-`current_user` is the first directory below `Archive` when the process is
-launched from `Archive/<user_name>/...`. Outside `Archive` it is an empty
+`current_account` is the first directory below `Archive` when the process is
+launched from `Archive/<account_name>/...`. Outside `Archive` it is an empty
 string.
 
 ## Manifest
@@ -64,17 +64,17 @@ The `includes` field loads reusable task definitions from YAML files:
 
 ```yaml
 includes:
-  - "TaskLibrary/insurance.yaml"
+  - "TaskLibrary/example.yaml"
 
 tasks:
   - type: import
-    task: "Hanse_Merkur::VSH_AGT::AGT Versicherungsschein img -> pdf"
+    task: "ExampleOrganization::ExamplePerson::Example document image to PDF"
 ```
 
 For a relative include path, Bureaucrat searches:
 
 1. relative to the launched manifest directory;
-2. `Archive/<current_user>/<relative-path>`;
+2. `Archive/<current_account>/<relative-path>`;
 3. `Formulars/<relative-path>`.
 
 Absolute include paths are used directly. Include paths may use
@@ -134,11 +134,11 @@ overwrites an existing manifest.
 ### 2. Edit the manifest
 
 1. Open the generated file.
-2. Replace `context` values such as `person`, `process_id`, and `target_date`.
+2. Replace `context` values such as `account`, `process_id`, and `target_date`.
 3. Replace or remove example tasks.
 4. Define input paths through absolute paths or the workspace variables:
    `environment.archive`, `environment.formulars`, `environment.inbox`,
-   `environment.root`, `environment.source`, and `environment.current_user`.
+   `environment.root`, `environment.source`, and `environment.current_account`.
 5. Add an `includes` entry when reusable task definitions should be imported.
 
 The result folder is:
@@ -200,13 +200,13 @@ bureaucrat --manifest ./manifest.yaml --command clean
 To validate every discoverable manifest below a directory:
 
 ```bash
-bureaucrat --directory ./Archive/VSH
+bureaucrat --directory ./Archive/XXX
 ```
 
 The short form is `-d`:
 
 ```bash
-bureaucrat -d ./Archive/VSH
+bureaucrat -d ./Archive/XXX
 ```
 
 Discovery is recursive and accepts:

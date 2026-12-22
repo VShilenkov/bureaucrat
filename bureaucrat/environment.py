@@ -24,7 +24,7 @@ class Environment(object):
         self.formulars = self.root / "Formulars"
         self.archive = self.root / "Archive"
         self.inbox = self.root / "Inbox"
-        self.current_user = self._find_current_user(self.source)
+        self.current_account = self._find_current_account(self.source)
         for name, directory in (
             ("Archive", self.archive),
             ("Formulars", self.formulars),
@@ -44,7 +44,7 @@ class Environment(object):
                 return candidate
         return start
 
-    def _find_current_user(self, location):
+    def _find_current_account(self, location):
         try:
             location = pathlib.Path(location).resolve()
             if location.is_file():
@@ -73,6 +73,6 @@ class Environment(object):
                 'formulars', self.formulars,
                 'archive', self.archive,
                 'inbox', self.inbox,
-                'current_user', self.current_user,
+                'current_account', self.current_account,
             )
         )

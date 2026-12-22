@@ -100,7 +100,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             archive = root / "Archive"
-            process = archive / "VSH"
+            process = archive / "XXX"
             process.mkdir(parents=True)
             (root / "Formulars").mkdir()
 
@@ -251,7 +251,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
             (workspace / "Archive").mkdir()
             (workspace / "Formulars").mkdir()
             inbox = workspace / "Inbox"
-            process = inbox / "VSH"
+            process = inbox / "XXX"
             process.mkdir(parents=True)
             previous_directory = Path.cwd()
             try:
@@ -266,14 +266,14 @@ class EnvironmentAndCliTests(unittest.TestCase):
             self.assertTrue(
                 os.path.samefile(environment.inbox, inbox)
             )
-            self.assertEqual(environment.current_user, "")
+            self.assertEqual(environment.current_account, "")
 
-    def test_current_user_is_first_directory_below_archive(self):
+    def test_current_account_is_first_directory_below_archive(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             workspace = Path(temporary_directory)
             archive = workspace / "Archive"
             (workspace / "Formulars").mkdir()
-            process = archive / "VSH" / "AGT_MAG"
+            process = archive / "XXX" / "ExampleProcess"
             process.mkdir(parents=True)
             (workspace / "Inbox").mkdir()
             previous_directory = Path.cwd()
@@ -283,7 +283,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
             finally:
                 os.chdir(previous_directory)
 
-            self.assertEqual(environment.current_user, "VSH")
+            self.assertEqual(environment.current_account, "XXX")
 
     def test_config_reports_selected_root(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
