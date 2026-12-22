@@ -25,8 +25,14 @@ Unmatched or ambiguous planned outputs remain missing.
 ## Reusing tasks with includes
 
 The manifest's `includes` field accepts a list of YAML task-library paths.
-Relative paths are resolved from the main manifest's directory. Include paths
-can use `{environment.*}` variables, but not `{context.*}` or `{task.*}`.
+Include paths can use `{environment.*}` variables, but not `{context.*}` or
+`{task.*}`.
+
+Relative include paths are resolved in this order:
+
+1. relative to the launched manifest's directory
+2. `Archive/<current_user>/<relative-path>` when `current_user` is set
+3. `Formulars/<relative-path>`
 Included files contain a top-level `tasks` list. Tasks with a `namespace` and
 `name` are available for import; tasks without a `namespace` remain private to
 the include file and are not exported.

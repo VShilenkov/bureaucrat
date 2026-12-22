@@ -128,9 +128,28 @@ class BureauManifest(object):
         for include in includes:
             resolved = Path(resolve(include, {"environment": self.environment}))
 
-            if not resolved.is_absolute():
-                resolved = self.path.parent / resolved
-            paths.append(resolved.resolve())
+            if resolved.is_absolute():
+                paths.append(resolved.resolve())
+                continue
+
+            candidates = []
+            candidates.append(self.path.parent / resolved)
+            current_user = self.environment.get("current_user")
+            if current_user:
+                candidates.append(
+                    Path(self.environment["archive"]) / current_user / resolved
+                )
+            candidates.append(
+                Path(self.environment["formulars"]) / resolved
+            )
+
+            for candidate in candidates:
+                candidate = candidate.resolve()
+                if candidate.is_file():
+                    paths.append(candidate)
+                    break
+            else:
+                paths.append(candidates[0].resolve())
         return paths
 
     def _load_includes(self, includes):

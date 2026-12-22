@@ -7,7 +7,9 @@ context:
   target_date: "YYYYMMDD"
 
 # Reusable task definitions can be loaded from YAML files. Relative include
-# paths are relative to this manifest and can use {environment.*} variables.
+# paths are resolved first relative to the manifest, then from
+# Archive/<current_user>, and finally from Formulars. Include paths can use
+# {environment.*} variables.
 # includes:
 #   - "TaskLibrary/insurance.yaml"
 

@@ -165,6 +165,103 @@ class ManifestImportsTests(unittest.TestCase):
             f"Include not found: {root.resolve() / 'library' / 'missing.yaml'}",
         )
 
+    def test_relative_include_prefers_manifest_then_current_user_then_formulars(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            manifest_library = root / "library.yaml"
+            user_library = root / "Archive" / "VSH" / "library.yaml"
+            formulars_library = root / "Formulars" / "library.yaml"
+            user_library.parent.mkdir(parents=True)
+            formulars_library.parent.mkdir(parents=True)
+            self._write_yaml(
+                manifest_library,
+                {
+                    "tasks": [
+                        {
+                            "type": "skip",
+                            "namespace": "shared",
+                            "name": "manifest task",
+                        }
+                    ]
+                },
+            )
+            self._write_yaml(
+                user_library,
+                {
+                    "tasks": [
+                        {
+                            "type": "skip",
+                            "namespace": "shared",
+                            "name": "user task",
+                        }
+                    ]
+                },
+            )
+            self._write_yaml(
+                formulars_library,
+                {
+                    "tasks": [
+                        {
+                            "type": "skip",
+                            "namespace": "shared",
+                            "name": "formulars task",
+                        }
+                    ]
+                },
+            )
+            self._write_yaml(
+                root / "manifest.yaml",
+                {
+                    "includes": ["library.yaml"],
+                    "tasks": [
+                        {"type": "import", "task": "shared::manifest task"},
+                    ],
+                },
+            )
+            environment = self._environment(root)
+            environment.current_user = "VSH"
+            environment.archive = root / "Archive"
+            environment.formulars = root / "Formulars"
+
+            manifest = BureauManifest(root / "manifest.yaml", environment)
+
+        self.assertEqual(manifest.tasks[0]["name"], "manifest task")
+
+    def test_relative_include_falls_back_to_formulars(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            formulars_library = root / "Formulars" / "library.yaml"
+            formulars_library.parent.mkdir(parents=True)
+            self._write_yaml(
+                formulars_library,
+                {
+                    "tasks": [
+                        {
+                            "type": "skip",
+                            "namespace": "shared",
+                            "name": "formulars task",
+                        }
+                    ]
+                },
+            )
+            self._write_yaml(
+                root / "manifest.yaml",
+                {
+                    "includes": ["library.yaml"],
+                    "tasks": [
+                        {"type": "import", "task": "shared::formulars task"},
+                    ],
+                },
+            )
+            environment = self._environment(root)
+            environment.current_user = ""
+            environment.archive = root / "Archive"
+            environment.formulars = root / "Formulars"
+
+            manifest = BureauManifest(root / "manifest.yaml", environment)
+
+        self.assertEqual(manifest.tasks[0]["name"], "formulars task")
+
     def test_importing_unknown_task_fails_with_reference(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
