@@ -8,10 +8,135 @@ from unittest.mock import patch
 
 from bureaucrat.config import Config
 from bureaucrat.environment import Environment
-from bureaucrat.cli import parse_options
+from bureaucrat.cli import (
+    find_manifest_files,
+    parse_options,
+    validate_manifest_directory,
+)
 
 
 class EnvironmentAndCliTests(unittest.TestCase):
+    def test_manifest_and_directory_options_are_separate(self):
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--manifest", "custom.yaml"],
+        ):
+            options = parse_options()
+            self.assertEqual(options.manifest, Path("custom.yaml"))
+            self.assertIsNone(options.directory)
+
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--directory", "processes"],
+        ):
+            options = parse_options()
+            self.assertIsNone(options.manifest)
+            self.assertEqual(options.directory, Path("processes"))
+
+    def test_manifest_option_rejects_directory(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            with self.assertRaisesRegex(ValueError, "must be a file"):
+                Config(
+                    SimpleNamespace(
+                        manifest=root,
+                        directory=None,
+                        root=root,
+                        command="check",
+                        debug=False,
+                        dry_run=False,
+                    )
+                )
+
+    def test_directory_finds_supported_manifest_names_recursively(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            archive = root / "Archive"
+            process = archive / "VSH"
+            process.mkdir(parents=True)
+            (root / "Formulars").mkdir()
+
+            manifest = process / "manifest.yaml"
+            suffixed = process / "insurance.manifest.yml"
+            template = process / "manifest.template.yaml"
+            ignored = process / "tasks.yaml"
+            manifest.touch()
+            suffixed.touch()
+            template.touch()
+            ignored.touch()
+
+            found = find_manifest_files(root)
+
+        self.assertEqual(
+            found,
+            sorted([manifest.resolve(), suffixed.resolve()]),
+        )
+
+    def test_directory_validation_reports_missing_manifest_directory(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            (root / "Archive").mkdir()
+            (root / "Formulars").mkdir()
+
+            config = SimpleNamespace(
+                root=root,
+                manifest=root,
+                command="check",
+                dry_run=False,
+            )
+
+            with patch("builtins.print") as printed:
+                exit_code = validate_manifest_directory(config, root)
+
+            self.assertEqual(exit_code, 1)
+            output = " ".join(
+                str(call.args[0])
+                for call in printed.call_args_list
+                if call.args
+            )
+            self.assertIn("[NONE]", output)
+            self.assertIn("0 valid, 0 invalid", output)
+
+    def test_directory_validation_reports_valid_and_invalid_manifests(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            (root / "Archive").mkdir()
+            (root / "Formulars").mkdir()
+
+            valid_manifest = root / "manifest.yaml"
+            invalid_manifest = root / "broken.manifest.yml"
+            valid_manifest.write_text(
+                "context:\n  target_date: \"20261222\"\ntasks: []\n",
+                encoding="utf-8",
+            )
+            invalid_manifest.write_text(
+                "context:\n  target_date: \"20261222\"\n"
+                "tasks:\n"
+                "  - type: unsupported\n",
+                encoding="utf-8",
+            )
+
+            config = SimpleNamespace(
+                root=root,
+                manifest=root,
+                command="check",
+                dry_run=False,
+            )
+
+            with patch("builtins.print") as printed:
+                exit_code = validate_manifest_directory(config, root)
+
+            self.assertEqual(exit_code, 1)
+            output = "\n".join(
+                str(call.args[0])
+                for call in printed.call_args_list
+                if call.args
+            )
+            self.assertIn("[OK]", output)
+            self.assertIn("[FAIL]", output)
+            self.assertIn("1 valid, 1 invalid", output)
     def test_root_option_accepts_english_flag(self):
         with patch.object(sys, "argv", ["bureaucrat", "--root", "custom-root"]):
             self.assertEqual(parse_options().root, Path("custom-root"))

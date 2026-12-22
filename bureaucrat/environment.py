@@ -3,17 +3,28 @@ import pathlib
 class Environment(object):
     __LOG_PREFIX="Environment:"
 
-    def __init__(self, config):
+    def __init__(self, config, source=None):
         if config.root is not None:
             self.root = pathlib.Path(config.root).resolve()
         else:
-            self.root = self._find_workspace_root(pathlib.Path.cwd().resolve())
-        self.source = pathlib.Path.cwd()
+            launch_directory = (
+                pathlib.Path(source).resolve()
+                if source is not None
+                else pathlib.Path.cwd().resolve()
+            )
+            if launch_directory.is_file():
+                launch_directory = launch_directory.parent
+            self.root = self._find_workspace_root(launch_directory)
+        self.source = (
+            pathlib.Path(source).resolve()
+            if source is not None
+            else pathlib.Path.cwd().resolve()
+        )
         self.config = config
         self.formulars = self.root / "Formulars"
         self.archive = self.root / "Archive"
         self.inbox = self.root / "Inbox"
-        self.current_user = self._find_current_user()
+        self.current_user = self._find_current_user(self.source)
         for name, directory in (
             ("Archive", self.archive),
             ("Formulars", self.formulars),
@@ -33,9 +44,12 @@ class Environment(object):
                 return candidate
         return start
 
-    def _find_current_user(self):
+    def _find_current_user(self, location):
         try:
-            relative = pathlib.Path.cwd().resolve().relative_to(
+            location = pathlib.Path(location).resolve()
+            if location.is_file():
+                location = location.parent
+            relative = location.relative_to(
                 self.archive.resolve()
             )
         except (OSError, RuntimeError, ValueError):

@@ -103,6 +103,19 @@ bureaucrat --manifest ./manifest.yaml --command check
 python -m bureaucrat --manifest ./manifest.yaml --command check
 ```
 
+Passing `--directory` validates all discoverable manifest files under that
+directory:
+
+```bash
+bureaucrat --directory ./Archive/VSH
+```
+
+Discovery accepts `manifest.yaml`, `manifest.yml`, `*.manifest.yaml`, and
+`*.manifest.yml`. Build, dependency, Git, and virtual-environment directories
+are skipped. The command prints `[OK]` or `[FAIL]` for every discovered
+manifest and ends with a valid/invalid summary. It returns exit code 1 if any
+manifest fails or none are found.
+
 Commands:
 
 ```text
