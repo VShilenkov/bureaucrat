@@ -22,19 +22,13 @@ class LoggingTests(unittest.TestCase):
         package_logger = logging.getLogger("bureaucrat")
         self.assertTrue(package_logger.isEnabledFor(5))
 
-    def test_explicit_log_level_wins_over_debug_alias(self):
-        configure_logging(debug=True, log_level="error")
+    def test_explicit_log_levels_are_applied(self):
+        configure_logging(log_level="error")
         package_logger = logging.getLogger("bureaucrat")
         self.assertFalse(package_logger.isEnabledFor(logging.WARNING))
         self.assertTrue(package_logger.isEnabledFor(logging.ERROR))
 
-    def test_debug_mode_only_changes_bureaucrat_package_level(self):
-        configure_logging(debug=False)
-        package_logger = logging.getLogger("bureaucrat")
-        self.assertFalse(package_logger.isEnabledFor(logging.DEBUG))
-        self.assertEqual(logging.getLogger().level, logging.WARNING)
-
-        configure_logging(debug=True)
+        configure_logging(log_level="debug")
         package_logger = logging.getLogger("bureaucrat")
         self.assertTrue(package_logger.isEnabledFor(logging.DEBUG))
         self.assertEqual(logging.getLogger().level, logging.WARNING)
@@ -92,9 +86,9 @@ class LoggingTests(unittest.TestCase):
             log_file = Path(temporary_directory) / "bureaucrat.log"
             try:
                 configure_logging(
-                    debug=False,
-                    json_output=True,
                     log_file=log_file,
+                    log_level="info",
+                    log_format="json",
                 )
 
                 logging.getLogger("bureaucrat").info(
@@ -120,7 +114,7 @@ class LoggingTests(unittest.TestCase):
                 for handler in list(root.handlers):
                     root.removeHandler(handler)
                     handler.close()
-                configure_logging(debug=False)
+                configure_logging()
 
         self.assertTrue(events)
         self.assertEqual(events[-1]["code"], "test.event")

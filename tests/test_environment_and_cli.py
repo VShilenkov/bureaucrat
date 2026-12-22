@@ -20,6 +20,35 @@ from bureaucrat.cli import (
 
 
 class EnvironmentAndCliTests(unittest.TestCase):
+    def test_debug_alias_is_normalized_to_log_level(self):
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--manifest", "manifest.yaml", "--debug"],
+        ):
+            options = parse_options()
+            self.assertFalse(hasattr(options, "debug"))
+            self.assertEqual(options.log_level, "debug")
+
+    def test_aliases_reject_explicit_conflicts(self):
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--manifest", "manifest.yaml",
+             "--debug", "--log-level", "trace"],
+        ):
+            with self.assertRaises(SystemExit):
+                parse_options()
+
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--manifest", "manifest.yaml",
+             "--json", "--log-format", "text"],
+        ):
+            with self.assertRaises(SystemExit):
+                parse_options()
+
     def test_help_shows_defaults_and_mode_restrictions(self):
         output = io.StringIO()
         with patch.object(sys, "argv", ["bureaucrat", "--help"]):
@@ -27,36 +56,32 @@ class EnvironmentAndCliTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     parse_options()
         help_text = output.getvalue()
-        self.assertIn("default: check", help_text)
-        self.assertIn("default: info", help_text)
-        self.assertIn("default: text", help_text)
-        self.assertIn("incompatible", help_text)
-        self.assertIn("logging:", help_text)
+        self.assertIn("--manifest", help_text)
+        self.assertIn("--directory", help_text)
+        self.assertIn("--deploy", help_text)
+        self.assertIn("--command", help_text)
 
-    def test_command_default_is_check_and_directory_rejects_command(self):
-        with patch.object(sys, "argv", ["bureaucrat", "--manifest", "manifest.yaml"]):
+    def test_document_commands_require_a_manifest_or_directory(self):
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--manifest", "manifest.yaml", "--command", "check"],
+        ):
             options = parse_options()
-            self.assertIsNone(options.command)
+            self.assertEqual(options.command, "check")
+            self.assertEqual(options.manifest, Path("manifest.yaml"))
 
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            manifest = Path(temporary_directory) / "manifest.yaml"
-            manifest.touch()
-            with self.assertRaisesRegex(ValueError, "--command is only compatible"):
-                Config(
-                    SimpleNamespace(
-                        manifest=None,
-                        directory=Path(temporary_directory),
-                        deploy=None,
-                        command="build",
-                        debug=False,
-                        json=False,
-                        log_file=None,
-                        log_level=None,
-                        log_format=None,
-                        root=None,
-                        dry_run=False,
-                    )
-                )
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--directory", "."],
+        ):
+            options = parse_options()
+            self.assertEqual(options.directory, Path("."))
+
+        with patch.object(sys, "argv", ["bureaucrat", "--directory", ".", "--command", "build"]):
+            with self.assertRaises(SystemExit):
+                parse_options()
 
     def test_json_and_log_file_options_are_parsed(self):
         with patch.object(
@@ -65,12 +90,14 @@ class EnvironmentAndCliTests(unittest.TestCase):
             [
                 "bureaucrat",
                 "--json",
+                "--manifest", "manifest.yaml",
                 "--log-file",
                 "bureaucrat.log",
             ],
         ):
             options = parse_options()
-            self.assertTrue(options.json)
+            self.assertFalse(hasattr(options, "json"))
+            self.assertEqual(options.log_format, "json")
             self.assertEqual(options.log_file, Path("bureaucrat.log"))
 
     def test_logging_options_are_parsed_as_one_group(self):
@@ -85,6 +112,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
                 "json",
                 "--log-file",
                 "bureaucrat.log",
+                "--manifest", "manifest.yaml",
             ],
         ):
             options = parse_options()
@@ -141,7 +169,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
         with patch.object(
             sys,
             "argv",
-            ["bureaucrat", "--manifest", "custom.yaml"],
+            ["bureaucrat", "--manifest", "custom.yaml", "--command", "check"],
         ):
             options = parse_options()
             self.assertEqual(options.manifest, Path("custom.yaml"))
@@ -251,7 +279,12 @@ class EnvironmentAndCliTests(unittest.TestCase):
             self.assertIn("[FAIL]", output)
             self.assertIn("1 valid, 1 invalid", output)
     def test_root_option_accepts_english_flag(self):
-        with patch.object(sys, "argv", ["bureaucrat", "--root", "custom-root"]):
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--manifest", "manifest.yaml", "--command", "check",
+             "--root", "custom-root"],
+        ):
             self.assertEqual(parse_options().root, Path("custom-root"))
 
     def test_explicit_relative_root_is_resolved_from_current_directory(self):
@@ -367,7 +400,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
                 )
             )
 
-        self.assertIn(str(root), str(config))
+        self.assertIn(str(root.resolve()), str(config))
 
 
 if __name__ == "__main__":

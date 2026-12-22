@@ -4,6 +4,7 @@ import logging
 import importlib.resources
 import sys
 from pathlib import Path
+from dataclasses import dataclass
 
 from .config import Config
 from .environment import Environment
@@ -17,57 +18,126 @@ log = logging.getLogger(__name__)
 class BureauHelpFormatter(argparse.HelpFormatter):
     pass
 
+@dataclass(frozen=True)
+class CliOptions:
+    manifest: Path | None
+    directory: Path | None
+    deploy: str | None
+    command: str | None
+    root: Path | None
+    dry_run: bool
+    log_level: str
+    log_format: str
+    log_file: Path | None
 
-def parse_options():
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Validate and assemble a document package",
         formatter_class=BureauHelpFormatter,
         epilog=(
             "Modes: --manifest runs one manifest, --directory validates a "
-            "directory, and --deploy creates a template. --command is "
-            "available only with --manifest."
+            "directory, and --deploy creates a template."
         ),
     )
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("-m", "--manifest", type=Path, default=None, help="Path to a manifest file (default: manifest.yaml)",)
-    group.add_argument("-d", "--directory", type=Path, default=None, help="Directory containing manifests; incompatible with --command (default: none)",)
-    group.add_argument("-e", "--deploy", type=str, default=None, help="Create a sample manifest in the current directory; incompatible with --command (default: none)",)
-    parser.add_argument("-c", "--command", type=str, default=None, metavar="{check,build,clean}", help="Document operation for --manifest (default: check)", choices=["check", "build", "clean"],)
-    parser.add_argument("-r", "--root", type=Path, default=None, help="Workspace root directory (must contain Formulars and Archive) (default: none)",)
-    parser.add_argument("--dry-run", action="store_true", dest="dry_run", help="Do not perform write operations (default: false)")
-    logging_group = parser.add_argument_group("logging")
-    logging_group.add_argument(
-        "--debug",
-        action="store_true",
-        help="Alias for --log-level debug (default: false)",
+
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "-m",
+        "--manifest",
+        type=Path,
+        help="Path to a manifest file (default: manifest.yaml)",
     )
-    logging_group.add_argument(
+    modes.add_argument(
+        "-d",
+        "--directory",
+        type=Path,
+        help="Directory containing manifests",
+    )
+    modes.add_argument(
+        "-e",
+        "--deploy",
+        help="Create a sample manifest in the current directory",
+    )
+
+    parser.add_argument(
+        "-c",
+        "--command",
+        choices=("check", "build", "clean"),
+        help="Document operation for --manifest (default: check)",
+    )
+    parser.add_argument(
+        "-r",
+        "--root",
+        type=Path,
+        help="Workspace root directory",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Do not perform write operations",
+    )
+
+    logging_group = parser.add_argument_group("logging")
+
+    logging_level = logging_group.add_mutually_exclusive_group()
+    logging_level.add_argument(
         "--log-level",
         choices=tuple(LOG_LEVELS),
-        default=None,
-        help="Package log level (default: info; --debug alias)",
+        default="info",
+        help="Package log level (default: info)",
     )
+    logging_level.add_argument(
+        "--debug",
+        action="store_const",
+        const="debug",
+        dest="log_level",
+        default=argparse.SUPPRESS,
+        help="Alias for --log-level debug",
+    )
+
     logging_format = logging_group.add_mutually_exclusive_group()
     logging_format.add_argument(
         "--log-format",
         choices=("text", "json"),
-        default=None,
+        default="text",
         help="Log output format (default: text)",
     )
     logging_format.add_argument(
         "--json",
-        action="store_true",
-        dest="json",
-        help="Alias for --log-format json (default: false)",
+        action="store_const",
+        const="json",
+        dest="log_format",
+        default=argparse.SUPPRESS,
+        help="Alias for --log-format json",
     )
+
     logging_group.add_argument(
         "--log-file",
         type=Path,
-        default=None,
-        help="Write complete log to a file (default: none)",
+        help="Write complete log to a file",
     )
 
-    return parser.parse_args()
+    return parser
+
+
+def parse_options(argv: list[str] | None = None) -> CliOptions:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command is not None and args.manifest is None:
+        parser.error("--command is only compatible with --manifest")
+
+    return CliOptions(
+        manifest=args.manifest,
+        directory=args.directory,
+        deploy=args.deploy,
+        command=args.command,
+        root=args.root,
+        dry_run=args.dry_run,
+        log_level=args.log_level,
+        log_format=args.log_format,
+        log_file=args.log_file,
+    )
 
 
 def find_manifest_files(directory):
@@ -170,6 +240,8 @@ def deploy_manifest(name):
 
 
 def main():
+    options = parse_options()
+
     def _instantiate(cls, *args):
         try:
             obj = cls(*args)
@@ -180,7 +252,7 @@ def main():
         log.debug(str(obj))
         return obj
 
-    config   = _instantiate(Config, parse_options())
+    config = _instantiate(Config, options)
     if config.deploy is not None:
         try:
             return deploy_manifest(config.deploy)

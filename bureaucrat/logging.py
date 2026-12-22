@@ -71,25 +71,13 @@ LOG_LEVELS = {
 
 
 def configure_logging(
-    debug=False,
-    json_output=False,
     log_file=None,
-    log_level=None,
-    log_format=None,
+    log_level="info",
+    log_format="text",
 ):
-    if log_format is None:
-        log_format = "json" if json_output else "text"
-    elif json_output and log_format != "json":
-        raise ValueError("--json cannot be combined with --log-format text")
-
-    if log_level is None:
-        level_name = "debug" if debug else "info"
-    else:
-        level_name = str(log_level).lower()
-        if level_name not in LOG_LEVELS:
-            raise ValueError(
-                f"Unknown log level: {level_name}"
-            )
+    level_name = str(log_level).lower()
+    if level_name not in LOG_LEVELS:
+        raise ValueError(f"Unknown log level: {level_name}")
 
     if log_format not in {"text", "json"}:
         raise ValueError(

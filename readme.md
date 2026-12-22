@@ -101,11 +101,9 @@ Install from the repository root:
 python -m pip install --upgrade .
 ```
 
-For editable development installation:
-
-```bash
-python -m bureaucrat install dev
-```
+Repository development setup is documented separately and uses the
+repository-only package builder. It is not part of the installed Bureaucrat
+CLI.
 
 ### 1. Create a new manifest
 
@@ -120,12 +118,6 @@ For a custom basename, the `.yaml` extension is added automatically:
 
 ```bash
 bureaucrat --deploy process
-```
-
-The short form is `-e`:
-
-```bash
-bureaucrat -e manifest.yml
 ```
 
 The command creates the file only when it does not exist yet. It never
@@ -167,7 +159,7 @@ Use `--root <folder>` when Bureaucrat cannot find the workspace containing
 `Archive` and `Formulars` automatically:
 
 ```bash
-bureaucrat --manifest ./manifest.yaml --root ./ --command check
+bureaucrat --manifest ./manifest.yaml --command check --root ./
 ```
 
 ### 4. Build a package from one manifest
@@ -203,13 +195,10 @@ To validate every discoverable manifest below a directory:
 bureaucrat --directory ./Archive/XXX
 ```
 
-`--command` is available only with `--manifest`. It cannot be combined with
-`--directory` or `--deploy`.
-
 The short form is `-d`:
 
 ```bash
-bureaucrat -d ./Archive/XXX
+bureaucrat --directory ./Archive/XXX
 ```
 
 Discovery is recursive and accepts:
@@ -405,23 +394,17 @@ Each plugin result should use the same task status model:
 - `ambiguous`;
 - `error`.
 
-## Package builder
+## Repository package builder
 
-The package builder is available through the package module:
+The package builder is a repository-development tool, not part of the
+installed Bureaucrat business interface:
 
 ```bash
-python -m bureaucrat build
-python -m bureaucrat install
-python -m bureaucrat install dev
-python -m bureaucrat test
-python -m bureaucrat test -p "test_builder.py"
-python -m bureaucrat clean
-python -m bureaucrat clean --venv
+python -m bureaucrat.builder build
+python -m bureaucrat.builder install
+python -m bureaucrat.builder install dev
+python -m bureaucrat.builder test
+python -m bureaucrat.builder test -p "test_builder.py"
+python -m bureaucrat.builder clean
+python -m bureaucrat.builder clean --venv
 ```
-
-- `build` creates wheel and source distributions in `dist/`.
-- `install` installs into the active Python environment.
-- `install dev` creates `.venv` and installs the project editable.
-- `test` runs unittest discovery in `tests/`.
-- `clean` removes build artifacts.
-- `clean --venv` also removes `.venv`.
