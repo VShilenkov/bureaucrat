@@ -1,16 +1,18 @@
-
 import argparse
-import logging
 import importlib.resources
+import logging
 import sys
-from pathlib import Path
 from dataclasses import dataclass
+from pathlib import Path
 
+from . import __version__
 from .config import Config
 from .environment import Environment
 from .executor import BureauExecutor
+from .logging import LOG_LEVELS, TRACE, emit_terminal
 from .manifest import BureauManifest
-from .logging import LOG_LEVELS, emit_terminal
+from .file_types import is_manifest_file
+
 
 log = logging.getLogger(__name__)
 
@@ -18,10 +20,12 @@ log = logging.getLogger(__name__)
 class BureauHelpFormatter(argparse.HelpFormatter):
     pass
 
+
 @dataclass(frozen=True)
 class CliOptions:
     manifest: Path | None
     directory: Path | None
+    recursive: bool
     deploy: str | None
     command: str | None
     root: Path | None
@@ -29,6 +33,8 @@ class CliOptions:
     log_level: str
     log_format: str
     log_file: Path | None
+    version: bool
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -60,13 +66,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "-r",
+        "--recursive",
+        action="store_true",
+        help="Search descendant directories in --directory mode",
+    )
+    parser.add_argument(
         "-c",
         "--command",
         choices=("check", "build", "clean"),
         help="Document operation for --manifest (default: check)",
     )
     parser.add_argument(
-        "-r",
         "--root",
         type=Path,
         help="Workspace root directory",
@@ -78,7 +89,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     logging_group = parser.add_argument_group("logging")
-
     logging_level = logging_group.add_mutually_exclusive_group()
     logging_level.add_argument(
         "--log-level",
@@ -116,6 +126,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Write complete log to a file",
     )
+    parser.add_argument(
+        "--version",
+        action="store_true",
+        help="Print Bureaucrat version and exit",
+    )
 
     return parser
 
@@ -126,10 +141,13 @@ def parse_options(argv: list[str] | None = None) -> CliOptions:
 
     if args.command is not None and args.manifest is None:
         parser.error("--command is only compatible with --manifest")
+    if args.recursive and args.directory is None:
+        parser.error("--recursive is only compatible with --directory")
 
     return CliOptions(
         manifest=args.manifest,
         directory=args.directory,
+        recursive=args.recursive,
         deploy=args.deploy,
         command=args.command,
         root=args.root,
@@ -137,53 +155,44 @@ def parse_options(argv: list[str] | None = None) -> CliOptions:
         log_level=args.log_level,
         log_format=args.log_format,
         log_file=args.log_file,
+        version=args.version,
     )
 
 
-def find_manifest_files(directory):
+def find_manifest_files(directory, recursive=False):
     directory = directory.resolve()
     excluded_parts = {".venv", "build", "dist", "__pycache__", ".git"}
     manifests = []
+    paths = directory.rglob("*") if recursive else directory.iterdir()
 
-    for path in directory.rglob("*"):
+    for path in paths:
         if not path.is_file():
             continue
         if any(part in excluded_parts for part in path.parts):
             continue
-
-        name = path.name.casefold()
-        is_yaml = path.suffix.casefold() in {".yaml", ".yml"}
-        if not is_yaml:
-            continue
-        if name in {"manifest.yaml", "manifest.yml"}:
-            manifests.append(path)
-            continue
-        if name.endswith(".manifest.yaml") or name.endswith(".manifest.yml"):
+        if is_manifest_file(path):
             manifests.append(path)
 
-    return sorted(set(manifest.resolve() for manifest in manifests))
+    return sorted(set(path.resolve() for path in manifests))
 
 
-def validate_manifest_directory(config, directory):
-    manifest_files = find_manifest_files(directory)
+def validate_manifest_directory(config, directory, recursive=False):
+    manifest_files = find_manifest_files(directory, recursive=recursive)
     if not manifest_files:
         emit_terminal(
             f"[NONE] No manifest files found under {directory.resolve()}",
             code="directory.no-manifests",
         )
-        emit_terminal(
-            "Summary: 0 valid, 0 invalid",
-            code="directory.summary",
-        )
+        emit_terminal("Summary: 0 valid, 0 invalid", code="directory.summary")
         return 1
 
     valid = 0
     invalid = 0
-
     emit_terminal(
         f"Validating manifests under {directory.resolve()}",
         code="directory.start",
     )
+
     for manifest_path in manifest_files:
         try:
             environment = Environment(config, source=manifest_path.parent)
@@ -199,8 +208,7 @@ def validate_manifest_directory(config, directory):
         else:
             valid += 1
             emit_terminal(
-                f"[OK] {manifest_path}: "
-                f"{len(manifest.tasks)} task(s)",
+                f"[OK] {manifest_path}: {len(manifest.tasks)} task(s)",
                 code="manifest.valid",
                 manifest=str(manifest_path),
             )
@@ -218,11 +226,15 @@ def deploy_manifest(name):
         raise ValueError("Deploy manifest name must be relative to the current directory")
     if not requested.name or requested.parent != Path("."):
         raise ValueError("Deploy manifest name must not contain a directory")
-
     if not requested.suffix:
-        requested = requested.with_suffix(".yaml")
-    if requested.suffix.casefold() not in {".yaml", ".yml"}:
-        raise ValueError("Deploy manifest name must use .yaml or .yml")
+        requested = Path(f"{requested.name}.manifest.yaml")
+    elif requested.name.lower() == "manifest.yaml":
+        pass
+    elif not requested.name.lower().endswith(".manifest.yaml"):
+        raise ValueError(
+            "Deploy manifest name must be 'manifest.yaml' or end with "
+            "'.manifest.yaml'"
+        )
 
     destination = Path.cwd() / requested
     if destination.exists():
@@ -242,17 +254,29 @@ def deploy_manifest(name):
 def main():
     options = parse_options()
 
-    def _instantiate(cls, *args):
-        try:
-            obj = cls(*args)
-        except Exception as e:
-            log.error(str(e))
-            sys.exit(1)
+    if options.version:
+        print(__version__)
+        return 0
 
+    def _instantiate(cls, *args, **kwargs):
+        try:
+            obj = cls(*args, **kwargs)
+        except Exception as error:
+            log.error(str(error))
+            sys.exit(1)
         log.debug(str(obj))
         return obj
 
     config = _instantiate(Config, options)
+
+    if options.log_level in {"debug", "trace"}:
+        level = TRACE if options.log_level == "trace" else logging.DEBUG
+        emit_terminal(
+            f"Bureaucrat version: {__version__}",
+            level=level,
+            code="app.version",
+        )
+
     if config.deploy is not None:
         try:
             return deploy_manifest(config.deploy)
@@ -260,12 +284,19 @@ def main():
             log.error(str(error))
             return 1
     if config.directory is not None:
-        return validate_manifest_directory(config, config.directory)
+        return validate_manifest_directory(
+            config,
+            config.directory,
+            recursive=options.recursive,
+        )
 
-    env      = _instantiate(Environment, config)
-    manifest = _instantiate(BureauManifest, config.manifest, env)
-    executor = _instantiate(BureauExecutor, env, manifest)
-
+    environment = _instantiate(
+        Environment,
+        config,
+        source=options.manifest.parent if options.manifest is not None else None,
+    )
+    manifest = _instantiate(BureauManifest, config.manifest, environment)
+    executor = _instantiate(BureauExecutor, environment, manifest)
     return executor.execute()
 
 

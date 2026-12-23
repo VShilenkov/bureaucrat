@@ -30,7 +30,7 @@ class ManifestImportsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             self._write_yaml(
-                root / "library" / "example.yaml",
+                root / "library" / "example.include.yaml",
                 {
                     "tasks": [
                         {
@@ -56,7 +56,7 @@ class ManifestImportsTests(unittest.TestCase):
                         "task_library": "{environment.root}/library",
                     },
                     "includes": [
-                        "{environment.task_library}/example.yaml",
+                        "{environment.task_library}/example.include.yaml",
                     ],
                     "tasks": [
                         {"type": "skip", "name": "before import"},
@@ -95,7 +95,7 @@ class ManifestImportsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             self._write_yaml(
-                root / "library.yaml",
+                root / "library.include.yaml",
                 {
                     "tasks": [
                         {"type": "skip", "name": "local-only task"},
@@ -110,7 +110,7 @@ class ManifestImportsTests(unittest.TestCase):
             self._write_yaml(
                 root / "manifest.yaml",
                 {
-                    "includes": ["library.yaml"],
+                    "includes": ["library.include.yaml"],
                     "tasks": [
                         {"type": "import", "task": "shared::exported task"},
                     ],
@@ -140,7 +140,7 @@ class ManifestImportsTests(unittest.TestCase):
             self._write_yaml(
                 root / "manifest.yaml",
                 {
-                    "context": {"library_name": "library.yaml"},
+                    "context": {"library_name": "library.include.yaml"},
                     "includes": ["{context.library_name}"],
                     "tasks": [],
                 },
@@ -155,7 +155,7 @@ class ManifestImportsTests(unittest.TestCase):
             self._write_yaml(
                 root / "manifest.yaml",
                 {
-                    "includes": ["library/missing.yaml"],
+                    "includes": ["library/missing.include.yaml"],
                     "tasks": [],
                 },
             )
@@ -165,16 +165,16 @@ class ManifestImportsTests(unittest.TestCase):
 
         self.assertEqual(
             str(error.exception),
-            f"Include not found: {root.resolve() / 'library' / 'missing.yaml'}",
+            f"Include not found: {root.resolve() / 'library' / 'missing.include.yaml'}",
         )
 
     def test_relative_include_prefers_manifest_then_current_account_then_formulars(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            manifest_library = root / "library.yaml"
-            account_library = root / "Archive" / "XXX" / "library.yaml"
+            manifest_library = root / "library.include.yaml"
+            account_library = root / "Archive" / "XXX" / "library.include.yaml"
             account_library.parent.mkdir(parents=True)
-            formulars_library = root / "Formulars" / "library.yaml"
+            formulars_library = root / "Formulars" / "library.include.yaml"
             formulars_library.parent.mkdir(parents=True)
             self._write_yaml(
                 manifest_library,
@@ -215,7 +215,7 @@ class ManifestImportsTests(unittest.TestCase):
             self._write_yaml(
                 root / "manifest.yaml",
                 {
-                    "includes": ["library.yaml"],
+                    "includes": ["library.include.yaml"],
                     "tasks": [
                         {"type": "import", "task": "shared::manifest task"},
                     ],
@@ -233,7 +233,7 @@ class ManifestImportsTests(unittest.TestCase):
     def test_relative_include_falls_back_to_formulars(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            formulars_library = root / "Formulars" / "library.yaml"
+            formulars_library = root / "Formulars" / "library.include.yaml"
             formulars_library.parent.mkdir(parents=True)
             self._write_yaml(
                 formulars_library,
@@ -250,7 +250,7 @@ class ManifestImportsTests(unittest.TestCase):
             self._write_yaml(
                 root / "manifest.yaml",
                 {
-                    "includes": ["library.yaml"],
+                    "includes": ["library.include.yaml"],
                     "tasks": [
                         {"type": "import", "task": "shared::formulars task"},
                     ],
@@ -268,11 +268,11 @@ class ManifestImportsTests(unittest.TestCase):
     def test_importing_unknown_task_fails_with_reference(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            self._write_yaml(root / "library.yaml", {"tasks": []})
+            self._write_yaml(root / "library.include.yaml", {"tasks": []})
             self._write_yaml(
                 root / "manifest.yaml",
                 {
-                    "includes": ["library.yaml"],
+                    "includes": ["library.include.yaml"],
                     "tasks": [
                         {"type": "import", "task": "unknown::task"},
                     ],
@@ -284,6 +284,43 @@ class ManifestImportsTests(unittest.TestCase):
                 "imports unknown task: unknown::task",
             ):
                 BureauManifest(root / "manifest.yaml", self._environment(root))
+
+    def test_manifest_filename_must_follow_convention(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            bad_manifest = root / "process.yaml"
+            bad_manifest.write_text("tasks: []\n", encoding="utf-8")
+
+            with self.assertRaisesRegex(
+                ValueError,
+                "'.manifest.yaml'",
+            ):
+                BureauManifest(
+                    bad_manifest,
+                    self._environment(root),
+                )
+
+    def test_include_filename_must_follow_convention(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            bad_include = root / "library.yaml"
+            self._write_yaml(bad_include, {"tasks": []})
+            self._write_yaml(
+                root / "manifest.yaml",
+                {
+                    "includes": ["library.yaml"],
+                    "tasks": [],
+                },
+            )
+
+            with self.assertRaisesRegex(
+                ValueError,
+                "'.include.yaml'",
+            ):
+                BureauManifest(
+                    root / "manifest.yaml",
+                    self._environment(root),
+                )
 
 
 if __name__ == "__main__":

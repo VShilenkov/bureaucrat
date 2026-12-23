@@ -11,7 +11,7 @@ context:
 # Archive/<current_account>, and finally from Formulars. Include paths can use
 # {environment.*} variables.
 # includes:
-#   - "TaskLibrary/example.yaml"
+#   - "TaskLibrary/example.include.yaml"
 
 # These names are supplied by the application and override any values with
 # the same names here. You may add your own environment variables.

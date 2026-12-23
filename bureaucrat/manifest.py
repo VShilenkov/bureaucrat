@@ -4,6 +4,8 @@ from typing import Any
 
 import yaml
 
+from .file_types import is_include_file, is_manifest_file
+
 
 _VARIABLE_EXPRESSION = re.compile(
     r"[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*"
@@ -49,6 +51,11 @@ class BureauManifest(object):
 
     def __init__(self, path, environment):
         self.path = Path(path)
+        if not is_manifest_file(self.path):
+            raise ValueError(
+                "Manifest file name must be 'manifest.yaml' or end with "
+                "'.manifest.yaml'"
+            )
 
         with self.path.open(encoding="utf-8") as stream:
             raw_data = yaml.safe_load(stream)
@@ -159,6 +166,10 @@ class BureauManifest(object):
         for include_path in self.resolved_include_paths:
             if not include_path.is_file():
                 raise FileNotFoundError(f"Include not found: {include_path}")
+            if not is_include_file(include_path):
+                raise ValueError(
+                    "Include file name must end with '.include.yaml'"
+                )
 
             with include_path.open(encoding="utf-8") as stream:
                 include_data = yaml.safe_load(stream)

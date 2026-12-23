@@ -41,6 +41,21 @@ string.
 
 ## Manifest
 
+Filename conventions are strict:
+
+- Every deployment manifest is named `manifest.yaml` or ends with
+  `.manifest.yaml`.
+- Every task include is named or ends with `.include.yaml`.
+- Files with other YAML names are not discovered as manifests or includes.
+
+Example names:
+
+```text
+process.manifest.yaml
+tasks.include.yaml
+insurance.include.yaml
+```
+
 Use [manifest.template.yaml](./manifest.template.yaml) as the starting point.
 It documents the supported task types:
 
@@ -64,7 +79,7 @@ The `includes` field loads reusable task definitions from YAML files:
 
 ```yaml
 includes:
-  - "TaskLibrary/example.yaml"
+  - "TaskLibrary/example.include.yaml"
 
 tasks:
   - type: import
@@ -90,6 +105,12 @@ number after expansion.
 
 ## Use cases
 
+Print the package version:
+
+```bash
+bureaucrat --version
+```
+
 The examples below use the `bureaucrat` command. Every example also works
 through `python -m bureaucrat`.
 
@@ -114,11 +135,14 @@ CLI.
 bureaucrat --deploy manifest.yaml
 ```
 
-For a custom basename, the `.yaml` extension is added automatically:
+For a custom basename, `.manifest.yaml` is added automatically:
 
 ```bash
 bureaucrat --deploy process
 ```
+
+This creates `process.manifest.yaml`. Use `--deploy manifest.yaml` to create
+the conventional `manifest.yaml` name.
 
 The command creates the file only when it does not exist yet. It never
 overwrites an existing manifest.
@@ -189,24 +213,24 @@ bureaucrat --manifest ./manifest.yaml --command clean
 
 ### 5. Validate a directory and all descendants
 
-To validate every discoverable manifest below a directory:
+By default, directory validation checks only manifests directly inside the
+selected directory. Use `--recursive` or `-r` to include descendant
+directories:
 
 ```bash
-bureaucrat --directory ./Archive/XXX
+bureaucrat --directory ./Archive/XXX --recursive
 ```
 
-The short form is `-d`:
+`-r` is the short form of `--recursive`:
 
 ```bash
-bureaucrat --directory ./Archive/XXX
+bureaucrat --directory ./Archive/XXX -r
 ```
 
-Discovery is recursive and accepts:
+Discovery accepts only:
 
 - `manifest.yaml`
-- `manifest.yml`
 - `*.manifest.yaml`
-- `*.manifest.yml`
 
 Directories named `.venv`, `build`, `dist`, `__pycache__`, or `.git` are
 skipped.

@@ -11,7 +11,7 @@ environment:
   example: "custom-value"
 
 includes: []
-  # Example: "TaskLibrary/example.yaml"
+  # Example: "TaskLibrary/example.include.yaml"
 
 header: |
   Document package for {context.account}

@@ -20,6 +20,28 @@ from bureaucrat.cli import (
 
 
 class EnvironmentAndCliTests(unittest.TestCase):
+    def test_version_option_prints_package_version(self):
+        with patch.object(sys, "argv", ["bureaucrat", "--version"]):
+            options = parse_options()
+            self.assertTrue(options.version)
+
+    def test_recursive_directory_option_is_parsed(self):
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--directory", "processes", "-r"],
+        ):
+            options = parse_options()
+            self.assertTrue(options.recursive)
+
+        with patch.object(
+            sys,
+            "argv",
+            ["bureaucrat", "--manifest", "manifest.yaml", "-r"],
+        ):
+            with self.assertRaises(SystemExit):
+                parse_options()
+
     def test_debug_alias_is_normalized_to_log_level(self):
         with patch.object(
             sys,
@@ -137,7 +159,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
             try:
                 os.chdir(temporary_directory)
                 exit_code = deploy_manifest("process")
-                destination = Path("process.yaml")
+                destination = Path("process.manifest.yaml")
                 self.assertEqual(exit_code, 0)
                 self.assertTrue(destination.is_file())
                 content = destination.read_text(encoding="utf-8")
@@ -153,6 +175,19 @@ class EnvironmentAndCliTests(unittest.TestCase):
             finally:
                 os.chdir(previous_directory)
 
+    def test_deploy_accepts_manifest_yaml_and_named_manifest_yaml(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            previous_directory = Path.cwd()
+            try:
+                os.chdir(temporary_directory)
+                deploy_manifest("manifest.yaml")
+                deploy_manifest("custom.manifest.yaml")
+
+                self.assertTrue(Path("manifest.yaml").is_file())
+                self.assertTrue(Path("custom.manifest.yaml").is_file())
+            finally:
+                os.chdir(previous_directory)
+
     def test_deploy_rejects_directory_and_invalid_extension(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             previous_directory = Path.cwd()
@@ -160,7 +195,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
                 os.chdir(temporary_directory)
                 with self.assertRaisesRegex(ValueError, "must not contain"):
                     deploy_manifest("sub/process")
-                with self.assertRaisesRegex(ValueError, ".yaml or .yml"):
+                with self.assertRaisesRegex(ValueError, "'.manifest.yaml'"):
                     deploy_manifest("process.txt")
             finally:
                 os.chdir(previous_directory)
@@ -208,7 +243,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
             (root / "Formulars").mkdir()
 
             manifest = process / "manifest.yaml"
-            suffixed = process / "insurance.manifest.yml"
+            suffixed = process / "insurance.manifest.yaml"
             template = process / "manifest.template.yaml"
             ignored = process / "tasks.yaml"
             manifest.touch()
@@ -217,9 +252,14 @@ class EnvironmentAndCliTests(unittest.TestCase):
             ignored.touch()
 
             found = find_manifest_files(root)
+            found_recursive = find_manifest_files(root, recursive=True)
 
         self.assertEqual(
             found,
+            [],
+        )
+        self.assertEqual(
+            found_recursive,
             sorted([manifest.resolve(), suffixed.resolve()]),
         )
 
@@ -251,7 +291,7 @@ class EnvironmentAndCliTests(unittest.TestCase):
             (root / "Formulars").mkdir()
 
             valid_manifest = root / "manifest.yaml"
-            invalid_manifest = root / "broken.manifest.yml"
+            invalid_manifest = root / "broken.manifest.yaml"
             valid_manifest.write_text(
                 "context:\n  target_date: \"20261222\"\ntasks: []\n",
                 encoding="utf-8",

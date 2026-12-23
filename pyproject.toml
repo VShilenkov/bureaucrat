@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bureaucrat"
-version = "1.0.0"
 description = "Validate and assemble document packages from YAML manifests"
 readme = "readme.md"
 requires-python = ">=3.10"
+dynamic = ["version"]
 dependencies = [
     "PyYAML>=6",
     "Pillow>=10",
@@ -27,3 +27,6 @@ packages = ["bureaucrat"]
 
 [tool.setuptools.package-data]
 bureaucrat = ["manifest_template.yaml"]
+
+[tool.setuptools.dynamic]
+version = {attr = "bureaucrat._version.__version__"}

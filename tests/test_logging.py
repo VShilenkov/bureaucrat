@@ -12,6 +12,11 @@ from bureaucrat.logging import (
 
 
 class LoggingTests(unittest.TestCase):
+    def test_version_is_exposed_by_package(self):
+        import bureaucrat
+
+        self.assertRegex(bureaucrat.__version__, r"^\d+\.\d+\.\d+$")
+
     def test_log_level_controls_bureaucrat_logger(self):
         configure_logging(log_level="warning")
         package_logger = logging.getLogger("bureaucrat")
